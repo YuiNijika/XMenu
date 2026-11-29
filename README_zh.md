@@ -95,11 +95,11 @@ XMenu 是一个面向 GTA III、GTA Vice City、GTA San Andreas 与 GTA VI 的�
 | GTA III | D3D8to9 + D3D9 | 需要 D3D8to9 |
 | GTA Vice City | D3D8to9 + D3D9 | 需要 D3D8to9 |
 | GTA San Andreas | D3D9 | 原生 D3D9 |
-| GTA VI | D3D11（独立菜单窗口） | x64 外部注入，不使用 ASI Loader |
+| GTA VI | WebView2 + React（独立菜单窗口） | x64 外部注入，不使用 ASI Loader |
 
 ### GTA VI
 
-GTA VI 菜单位于 `vi` 目录，产物为 `XMenuVI.dll` 与 `XMenuVILoader.exe`。它通过独立 Win32 + D3D11 + ImGui 窗口绘制，不修改游戏渲染链，运行时能力全部由 XBase 的 `XBase::VI` 后端提供。
+GTA VI 菜单位于 `vi` 目录，产物为 `XMenuVI.dll` 与 `XMenuVILoader.exe`。它使用独立 Win32 宿主窗口 + WebView2 渲染 React 界面，不修改游戏渲染链；运行时能力全部由 XBase 的 `XBase::VI` 后端提供。当前页面覆盖玩家状态、0–6 星通缉、武器与弹药、当前载具维修/外观、世界时钟、Native 诊断和日志。
 
 | 文件 | 用途 |
 | --- | --- |
@@ -118,7 +118,7 @@ cd /d F:\GTA\DEV\XMenu
 BuildVI.bat Release --no-pause
 ```
 
-运行 `XMenuVILoader.exe`，选择游戏窗口后注入；回到游戏按 `Insert` 打开，`Esc` 关闭。已经注入过时可执行 `XMenuVILoader.exe --show <PID>`，卸载执行 `XMenuVILoader.exe --eject <PID>`。
+运行 `XMenuVILoader.exe`，选择游戏窗口后注入；回到游戏按 `M` 打开，`Esc` 关闭。已经注入过时可执行 `XMenuVILoader.exe --show <PID>`，卸载执行 `XMenuVILoader.exe --eject <PID>`。
 
 配置写入 `<游戏根目录>\XBase\Mods\XMenu\vi.config.json`，日志写入 `<游戏根目录>\XBase\Mods\XMenu\debug.log`。当前已验证版本为 `Scarlett 1.0.2.1`，其他版本默认只允许诊断，不保证 Native 可用。
 

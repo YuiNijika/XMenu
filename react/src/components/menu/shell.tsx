@@ -14,6 +14,7 @@ import {
   EyeOffIcon,
   Globe2,
   Info,
+  LayoutDashboard,
   LocateFixed,
   MapPin,
   Monitor,
@@ -47,6 +48,7 @@ export type MenuPage = {
 
 // 页面图标与分组，布局参考 MusicStorm 的侧栏：主导航留内容入口，关于与设置收尾
 const PAGE_ICONS: Record<string, LucideIcon> = {
+  session: LayoutDashboard,
   player: User,
   vehicle: Car,
   ped: Users,
@@ -409,7 +411,7 @@ const THEME_ICONS = {
 function PaletteMenu() {
   const { t } = useI18n()
   const { prefs, theme, setTheme, setAccent, setCustomHue } = useAppearance()
-  const hue = prefs.accent === 'custom' ? prefs.customHue : 260
+  const hue = prefs.accent === 'custom' ? prefs.customHue : 300
 
   return (
     <DropdownMenu>
@@ -468,7 +470,7 @@ function PaletteMenu() {
                     'ring-offset-2 ring-offset-popover',
                     selected ? 'ring-2 ring-foreground/80' : 'ring-1 ring-black/10 dark:ring-white/15',
                   )}
-                  style={{ backgroundColor: `oklch(0.7 0.15 ${option.hue})` }}
+                  style={{ backgroundColor: `oklch(0.67 0.135 ${option.hue})` }}
                 />
               )
             })}
@@ -493,7 +495,7 @@ function PaletteMenu() {
             aria-label={t('react.accentCustom')}
             onChange={(event) => setCustomHue(Number(event.currentTarget.value))}
             className="mt-1.5 w-full cursor-pointer"
-            style={{ accentColor: 'oklch(0.72 0.14 var(--accent-hue))' }}
+            style={{ accentColor: 'oklch(0.67 0.135 var(--accent-hue))' }}
           />
         </div>
       </DropdownMenuContent>

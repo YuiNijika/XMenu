@@ -22,7 +22,7 @@ export type AccentOption = {
 
 // 默认色调，强调色只作用于交互元素
 export const ACCENT_OPTIONS: AccentOption[] = [
-    { id: "neutral", labelKey: "react.accent.neutral", hue: 260 },
+    { id: "neutral", labelKey: "react.accent.neutral", hue: 300 },
     { id: "rose", labelKey: "react.accent.rose", hue: 350 },
     { id: "pink", labelKey: "react.accent.pink", hue: 340 },
     { id: "orange", labelKey: "react.accent.orange", hue: 45 },
@@ -51,7 +51,7 @@ export type AppearancePrefs = {
 }
 
 const DEFAULT_CUSTOM_HUE = 280
-const DEFAULT_HUE = 260
+const DEFAULT_HUE = 300
 /** 面板一直是深色，没有存过时沿用深色，避免升级后观感突变 */
 const DEFAULT_THEME: ThemeMode = "dark"
 

@@ -96,11 +96,11 @@ Neon, freecam, top-down camera, random cheats, and many scene tools are SA-orien
 | GTA III | D3D8to9 + D3D9 | D3D8to9 required |
 | GTA Vice City | D3D8to9 + D3D9 | D3D8to9 required |
 | GTA San Andreas | D3D9 | Native D3D9 |
-| GTA VI | D3D11 (separate menu window) | x64 external injection; ASI Loader is not used |
+| GTA VI | WebView2 + React (separate menu window) | x64 external injection; ASI Loader is not used |
 
 ### GTA VI
 
-The GTA VI menu lives in `vi`. Its outputs are `XMenuVI.dll` and `XMenuVILoader.exe`. The menu uses a separate Win32 + D3D11 + ImGui window and does not replace the game renderer. Runtime access is provided by XBase's `XBase::VI` backend.
+The GTA VI menu lives in `vi`. Its outputs are `XMenuVI.dll` and `XMenuVILoader.exe`. The menu uses a separate Win32 host window with WebView2 rendering a React interface and does not replace the game renderer. Runtime access is provided by XBase's `XBase::VI` backend. Pages cover player state, wanted levels up to six stars, weapons and ammo, current-vehicle repair and appearance, world clock, Native diagnostics, and logs.
 
 | File | Purpose |
 | --- | --- |
@@ -119,7 +119,7 @@ cd /d F:\GTA\DEV\XMenu
 BuildVI.bat Release --no-pause
 ```
 
-Run `XMenuVILoader.exe`, choose the game window and inject. Press `Insert` in game to open the menu and `Esc` to close it. Use `XMenuVILoader.exe --show <PID>` to show an existing instance or `--eject <PID>` to unload it.
+Run `XMenuVILoader.exe`, choose the game window and inject. Press `M` in game to open the menu and `Esc` to close it. Use `XMenuVILoader.exe --show <PID>` to show an existing instance or `--eject <PID>` to unload it.
 
 Configuration is stored at `<game>\XBase\Mods\XMenu\vi.config.json`; logs are written to `<game>\XBase\Mods\XMenu\debug.log`. The verified build is `Scarlett 1.0.2.1`; unknown builds stay diagnostic-only by default.
 

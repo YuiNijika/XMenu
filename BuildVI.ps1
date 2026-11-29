@@ -1,4 +1,4 @@
-param(
+﻿param(
     [ValidateSet("Debug", "Release")]
     [string]$Configuration = "Release",
     [switch]$NoPause,
@@ -88,6 +88,36 @@ try {
 
     if ($Smoke) {
         Write-Host "Running XMenuVI smoke test..."
+        # 测试宿主以自身目录作为游戏目录，先把 React 资源和 x64 Loader
+        # 放到宿主可见的 XBase 布局里，否则 WebView2 会按预期初始化失败。
+        $smokeRoot = "build\bin\vi\XBase"
+        $smokeMod = Join-Path $smokeRoot "Mods\XMenu"
+        $smokeLib = Join-Path $smokeRoot "Library"
+        New-Item -ItemType Directory -Force -Path $smokeMod, (Join-Path $smokeMod "data"), $smokeLib | Out-Null
+        if (Test-Path -LiteralPath "react\dist\ui.html") {
+            Copy-Item -Force "react\dist\ui.html" $smokeMod
+            Copy-Item -Force "react\dist\data\*" (Join-Path $smokeMod "data")
+        }
+        if (Test-Path -LiteralPath "src\data\i18n") {
+            $smokeI18n = Join-Path $smokeMod "data\i18n"
+            New-Item -ItemType Directory -Force -Path $smokeI18n | Out-Null
+            Get-ChildItem -LiteralPath "src\data\i18n" -Force | ForEach-Object {
+                Copy-Item -Recurse -Force -LiteralPath $_.FullName -Destination $smokeI18n
+            }
+        }
+        $loaderCandidates = @(
+            (Join-Path $env:TEMP "webview2nuget\pkg\runtimes\win-x64\native\WebView2Loader.dll"),
+            "..\XBase\Library\WebView2Loader64.dll"
+        )
+        foreach ($candidate in $loaderCandidates) {
+            if (Test-Path -LiteralPath $candidate) {
+                Copy-Item -Force $candidate (Join-Path $smokeLib "WebView2Loader64.dll")
+                break
+            }
+        }
+        if (-not (Test-Path -LiteralPath (Join-Path $smokeLib "WebView2Loader64.dll"))) {
+            Write-Warning "未找到 x64 WebView2Loader，smoke test 可能因 WebView2 初始化失败而失败。"
+        }
         & "vi\tests\menu_smoke.ps1" -Loader "build\bin\vi\XMenuVILoader.exe" `
             -HostExe "build\bin\vi\XMenuVITestHost.exe" -Dll "build\bin\vi\XMenuVI.dll"
         if ($LASTEXITCODE -ne 0) { throw "XMenuVI smoke test failed." }

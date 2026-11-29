@@ -45,35 +45,26 @@ project "XMenuVI"
         "data/**.hpp",
         "data/**.cpp",
         "menu/**.hpp",
-        "menu/**.cpp",
-        "../../XBase/include/imgui/imgui.cpp",
-        "../../XBase/include/imgui/imgui_draw.cpp",
-        "../../XBase/include/imgui/imgui_tables.cpp",
-        "../../XBase/include/imgui/imgui_widgets.cpp",
-        "../../XBase/include/imgui/imgui_impl_win32.cpp",
-        "../../XBase/include/imgui/imgui_impl_dx11.cpp"
+        "menu/**.cpp"
     }
 
     includedirs {
         ".",
         "../include",
-        "../../XBase/include",
-        "../../XBase/include/imgui"
+        "../../XBase/include"
     }
 
     libdirs { "../lib" }
     links {
         "XBaseVI",
-        "d3d11",
-        "dxgi",
-        "dwmapi",
-        "d3dcompiler",
         "winhttp",
         "urlmon",
         "shell32",
         "ole32",
+        "ole" .. "aut32",
         "user32",
-        "gdi32"
+        "gdi32",
+        "version"
     }
 
 project "XMenuVILoader"
@@ -115,8 +106,10 @@ project "XMenuVITests"
         "urlmon",
         "shell32",
         "ole32",
+        "ole" .. "aut32",
         "user32",
-        "gdi32"
+        "gdi32",
+        "version"
     }
 
 project "XMenuVITestHost"

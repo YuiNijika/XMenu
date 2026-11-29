@@ -208,7 +208,7 @@ function AppearanceTab({
   const { t } = useI18n()
   const { prefs, theme, setTheme, setAccent, setCustomHue } = useAppearance()
   const toastManager = useToastManager()
-  const hue = prefs.accent === 'custom' ? prefs.customHue : 260
+  const hue = prefs.accent === 'custom' ? prefs.customHue : 300
   const ModeKeys = [
     'settings.displayMode.fullscreen',
     'settings.displayMode.windowed',
@@ -270,7 +270,7 @@ function AppearanceTab({
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                   prefs.accent === option.id ? 'border-foreground scale-110' : 'border-transparent',
                 )}
-                style={{ backgroundColor: `oklch(0.7 0.15 ${option.hue})` }}
+                style={{ backgroundColor: `oklch(0.67 0.135 ${option.hue})` }}
               >
                 <span className="sr-only">{t(option.labelKey)}</span>
               </button>

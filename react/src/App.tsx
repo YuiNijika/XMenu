@@ -19,6 +19,7 @@ import { call, isBridgeAvailable, rawCall, type CapabilityReport } from '@/lib/b
 import { I18nProvider, useI18n } from '@/lib/i18n'
 import { useCapabilities } from '@/lib/hooks'
 import { AppearanceProvider } from '@/lib/appearance-provider'
+import { ViApp } from '@/vi/ViApp'
 import './App.css'
 
 const Pages: (MenuPage & { titleKey: string; subtitleKey: string })[] = [
@@ -71,6 +72,12 @@ function MenuApp() {
   if (!bridgeReady) {
     return <BridgeHero />
   }
+  if (!report && !error) {
+    return <BootHero />
+  }
+  if (report?.game === 'vi') {
+    return <ViApp report={report} info={info} />
+  }
 
   return (
     <Shell
@@ -91,6 +98,15 @@ function MenuApp() {
       {renderPage(current.id, report, info)}
       <TargetAppearanceDialog />
     </Shell>
+  )
+}
+
+function BootHero() {
+  const { t } = useI18n()
+  return (
+    <div className="flex h-screen w-screen items-center justify-center bg-background text-foreground">
+      <div className="text-sm text-muted-foreground">{t('react.loading')}</div>
+    </div>
   )
 }
 

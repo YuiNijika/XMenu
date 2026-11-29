@@ -95,7 +95,7 @@ DWORD RunSession(HINSTANCE instance) {
         xmv::Menu menu(instance, config);
         menu.SetSession(state);
         if (!menu.Initialize(game)) {
-            const char* message = "菜单窗口或 D3D11 后端初始化失败";
+            const char* message = "菜单窗口或 WebView2 后端初始化失败";
             ReportStartup(state, xmv::ipc::Startup::GraphicsError, message);
             XBase::Log::Error(std::string("VI: ") + message);
             XBase::Log::Shutdown();

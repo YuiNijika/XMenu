@@ -53,13 +53,33 @@ struct RuntimeInfo {
 struct PlayerSnapshot {
     Entity ped;
     Vector3 position;
+    float maxHealth = 0.0f;
     bool valid = false;
+    std::uint64_t updatedAtMs = 0;
+};
+
+struct WeaponSnapshot {
+    std::uint32_t hash = 0;
+    int quantity = 0;
+    bool dispatched = false;
+    bool infiniteAmmo = false;
     std::uint64_t updatedAtMs = 0;
 };
 
 struct VehicleSnapshot {
     Entity vehicle;
     Vector3 position;
+    Vector3 rotation;
+    bool upsideDown = false;
+    bool valid = false;
+    std::uint64_t updatedAtMs = 0;
+};
+
+struct WorldSnapshot {
+    int hour = 0;
+    int minute = 0;
+    int second = 0;
+    bool clockPaused = false;
     bool valid = false;
     std::uint64_t updatedAtMs = 0;
 };
@@ -86,12 +106,50 @@ bool SetVehicleInvincible(bool enabled);
 [[nodiscard]] bool PlayerInvincible();
 [[nodiscard]] bool VehicleInvincible();
 
+// 生命值：通过 SET_ENTITY_HEALTH / GET_PED_MAX_HEALTH 操作本地 Ped。
+bool SetPlayerHealth(float health);
+bool RefillPlayerHealth();
+
 bool RefillPlayerStamina();
 bool SetWantedLevel(int level);
 bool ClearWantedLevel();
+// 冻结通缉：由 XBase 在每次快照刷新时重发指定星级，作用域仅限本地玩家。
+bool FreezeWantedLevel(bool enabled, int level);
+[[nodiscard]] bool WantedLevelFrozen();
+
+// 武器：GTA VI 使用物品/库存类 Native，全部为实验性能力，失败时只记录日志。
+bool SetPlayerInfiniteAmmo(bool enabled, std::uint32_t weaponHash);
+bool GiveWeapon(std::uint32_t weaponHash, int quantity);
+bool SetWeaponAmmo(std::uint32_t weaponHash, int count);
+[[nodiscard]] bool PlayerInfiniteAmmo();
+[[nodiscard]] WeaponSnapshot GetWeaponSnapshot();
+// 武器 Native 是否在当前游戏版本可用，供菜单和日志自检。
+struct WeaponDiagnostics {
+    bool giveItem = false;
+    bool setCount = false;
+    bool infiniteAmmo = false;
+    bool clearInfiniteAmmo = false;
+};
+[[nodiscard]] WeaponDiagnostics GetWeaponDiagnostics();
 
 bool TeleportToWaypoint(bool includeVehicle);
 bool TeleportTo(float x, float y, float z, bool includeVehicle);
 bool TeleportVehicleToWaypoint();
+
+// 载具：全部只作用于当前乘坐的载具。
+bool RepairVehicle();
+bool SetVehicleEngine(bool on);
+bool SetVehiclePreset(std::int32_t presetHash);
+bool AddVehicleRecipe(std::int32_t recipeHash);
+bool RemoveVehicleRecipe(std::int32_t recipeHash);
+bool SetVehicleExtra(std::int32_t extraId, bool enabled);
+bool SetVehicleDirtLevel(float level);
+bool FlipVehicleUpright();
+
+// 世界时间。
+[[nodiscard]] WorldSnapshot GetWorldSnapshot();
+bool SetClockTime(int hour, int minute, int second, bool fireEvent = false);
+bool AddClockTime(int hours, int minutes, int seconds);
+bool PauseClock(bool paused);
 
 } // namespace XBase::VI
