@@ -26,7 +26,7 @@ namespace Json = XBase::Json;
 constexpr wchar_t kWindowClass[] = L"XMenuVI.MenuWindow";
 constexpr UINT kShowMenuMessage = WM_APP + 3;
 constexpr UINT kUnloadMessage = WM_APP + 2;
-constexpr const char* kMenuVersion = "v0.1.0-vi";
+constexpr const char* kMenuVersion = "v0.1.1";
 
 constexpr const char* kHotkeys[] = {
     "M", "Insert", "Home", "Delete",

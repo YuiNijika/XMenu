@@ -1,11 +1,11 @@
 {
   "name": "XMenu",
-  "version": "v0.1.0-rc",
+  "version": "v0.1.1",
   "author": "鼠子(YuiNijika)",
   "description": "A modification menu suitable for GTA III, VC, SA and VI",
   "homepage": "https://gtamodx.com/mods/xmenu",
   "engines": {
-    "xbase": ">=0.1.0"
+    "xbase": ">=0.1.1"
   },
   "dependencies": {
     "Ultimate ASI Loader": "latest",
