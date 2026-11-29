@@ -99,7 +99,7 @@ XMenu 是一个面向 GTA III、GTA Vice City、GTA San Andreas 与 GTA VI 的�
 
 ### GTA VI
 
-GTA VI 菜单位于 `vi` 目录，产物为 `XMenuVI.dll` 与 `XMenuVILoader.exe`。它使用独立 Win32 宿主窗口 + WebView2 渲染 React 界面，不修改游戏渲染链；运行时能力全部由 XBase 的 `XBase::VI` 后端提供。当前页面覆盖玩家状态、0–6 星通缉、武器与弹药、当前载具维修/外观、世界时钟、Native 诊断和日志。
+GTA VI 菜单位于 `vi` 目录，产物为 `XMenuVI.dll` 与 `XMenuVILoader.exe`。它使用独立 Win32 宿主窗口 + WebView2 渲染 React 界面，不修改游戏渲染链；运行时能力全部由 XBase 的 `XBase::VI` 后端提供。当前页面覆盖玩家状态、现金查看/修改、0–6 星通缉、带背包回读校验的武器与弹药、当前载具维修/外观、世界时钟、Native 诊断、日志，以及与三部曲一致的双源更新检测、跳过版本和延后提醒。
 
 | 文件 | 用途 |
 | --- | --- |

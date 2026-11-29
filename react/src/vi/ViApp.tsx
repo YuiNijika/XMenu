@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
 import { Shell, type MenuPage } from '@/components/menu/shell'
 import { call, type CapabilityReport } from '@/lib/bridge'
 import { useI18n } from '@/lib/i18n'
@@ -12,6 +13,7 @@ import { ViVehiclePage } from '@/vi/pages/vehicle'
 import { ViWeaponPage } from '@/vi/pages/weapon'
 import { ViWorldPage } from '@/vi/pages/world'
 import { useViSnapshot } from '@/vi/use-snapshot'
+import type { ViUpdateState } from '@/vi/types'
 
 type ViPage = MenuPage & {
   titleKey: string
@@ -36,12 +38,50 @@ type Props = {
 export function ViApp({ info }: Props) {
   const { t } = useI18n()
   const [activePage, setActivePage] = useState('session')
+  const [update, setUpdate] = useState<ViUpdateState | null>(null)
   const { value: snapshot, error, refresh } = useViSnapshot()
   const current = ViPages.find((page) => page.id === activePage) ?? ViPages[0]
 
   useEffect(() => {
     void call('menu.setPage', { page: activePage }).catch(() => {})
   }, [activePage])
+
+  useEffect(() => {
+    let alive = true
+    const loadUpdate = () => {
+      call<ViUpdateState>('update.status')
+        .then((value) => {
+          if (alive) setUpdate(value)
+        })
+        .catch(() => {})
+    }
+    loadUpdate()
+    const timer = window.setInterval(loadUpdate, 5000)
+    return () => {
+      alive = false
+      window.clearInterval(timer)
+    }
+  }, [])
+
+  const snoozeUpdate = async () => {
+    await call('update.later', { hours: 24 }).catch(() => {})
+    const next = await call<ViUpdateState>('update.status').catch(() => null)
+    if (next) setUpdate(next)
+  }
+
+  const skipUpdate = async () => {
+    await call('update.skip').catch(() => {})
+    const next = await call<ViUpdateState>('update.status').catch(() => null)
+    if (next) setUpdate(next)
+  }
+
+  const openUpdate = () => {
+    void call('update.open', {
+      url: update?.releaseUrl || 'https://github.com/YuiNijika/XMenu/releases',
+    }).catch(() => {})
+    void call('update.later', { hours: 24 }).catch(() => {})
+    setUpdate((value) => value ? { ...value, prompt: false } : value)
+  }
 
   return (
     <Shell
@@ -53,6 +93,17 @@ export function ViApp({ info }: Props) {
       game="GTA VI"
       version={info?.version}
     >
+      {update?.prompt ? (
+        <Alert className="mb-5">
+          <AlertTitle>{t('vi.update.promptTitle')}</AlertTitle>
+          <AlertDescription className="flex flex-wrap items-center gap-2">
+            <span>{t('vi.update.promptBody').replace('%s', update.latestVersion)}</span>
+            <Button size="sm" variant="outline" onClick={openUpdate}>{t('vi.update.open')}</Button>
+            <Button size="sm" variant="outline" onClick={() => void snoozeUpdate()}>{t('vi.update.later1d')}</Button>
+            <Button size="sm" variant="outline" onClick={() => void skipUpdate()}>{t('vi.update.skip')}</Button>
+          </AlertDescription>
+        </Alert>
+      ) : null}
       {error ? (
         <Alert className="mb-5">
           <AlertTitle>{t('react.capabilityFailed')}</AlertTitle>

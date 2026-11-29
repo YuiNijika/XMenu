@@ -100,7 +100,7 @@ Neon, freecam, top-down camera, random cheats, and many scene tools are SA-orien
 
 ### GTA VI
 
-The GTA VI menu lives in `vi`. Its outputs are `XMenuVI.dll` and `XMenuVILoader.exe`. The menu uses a separate Win32 host window with WebView2 rendering a React interface and does not replace the game renderer. Runtime access is provided by XBase's `XBase::VI` backend. Pages cover player state, wanted levels up to six stars, weapons and ammo, current-vehicle repair and appearance, world clock, Native diagnostics, and logs.
+The GTA VI menu lives in `vi`. Its outputs are `XMenuVI.dll` and `XMenuVILoader.exe`. The menu uses a separate Win32 host window with WebView2 rendering a React interface and does not replace the game renderer. Runtime access is provided by XBase's `XBase::VI` backend. Pages cover player state, cash viewing and editing, wanted levels up to six stars, weapons and ammo with inventory read-back verification, current-vehicle repair and appearance, world clock, Native diagnostics, logs, and the same dual-source update check, version skipping and reminder snoozing as the trilogy.
 
 | File | Purpose |
 | --- | --- |

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
+import { TriangleAlert } from 'lucide-react'
+import { Alert, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Switch } from '@/components/ui/switch'
@@ -75,6 +77,11 @@ export function ViWeaponPage({ refresh }: Props) {
 
   return (
     <div className="grid gap-5 lg:grid-cols-2">
+      <Alert className="border-amber-500/40 bg-amber-500/10 text-amber-200 lg:col-span-2">
+        <TriangleAlert />
+        <AlertTitle>{t('vi.weapon.warning')}</AlertTitle>
+      </Alert>
+
       <Card className="lg:col-span-2">
         <CardHeader>
           <CardTitle>{t('vi.weapon.title')}</CardTitle>
@@ -126,6 +133,7 @@ export function ViWeaponPage({ refresh }: Props) {
           <div className="mx-4 mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
             <span>{handlerLabel('GIVE_ITEM', handlers.giveItem)}</span>
             <span>{handlerLabel('SET_INVENTORY_ITEM_COUNT', handlers.setCount)}</span>
+            <span>{handlerLabel(t('vi.weapon.inventoryHandler'), handlers.inventory)}</span>
             <span>{handlerLabel('INFINITE_AMMO', handlers.infiniteAmmo)}</span>
           </div>
         ) : null}
@@ -159,6 +167,14 @@ export function ViWeaponPage({ refresh }: Props) {
             {t('vi.weapon.setAmmo')}
           </Button>
         </div>
+        {state?.verified ? (
+          <p className="px-4 pt-2 text-xs text-muted-foreground">
+            {t('vi.weapon.actualQuantity').replace(
+              '{count}',
+              String(state.actualQuantity),
+            )}
+          </p>
+        ) : null}
         <p className="px-4 pb-4 text-xs text-muted-foreground">
           {state?.dispatched
             ? t('vi.weapon.lastAction')

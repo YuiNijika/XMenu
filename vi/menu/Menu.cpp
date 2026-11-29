@@ -1,6 +1,7 @@
 #include "menu/Menu.hpp"
 
 #include "core/Ipc.hpp"
+#include "core/UpdateChecker.hpp"
 
 #include <XBase/Json.h>
 #include <XBase/Log.h>
@@ -109,6 +110,7 @@ Menu::Menu(HINSTANCE instance, Config config)
 Menu::~Menu() {
     unloadRequested_.store(true, std::memory_order_release);
     if (probeThread_.joinable()) probeThread_.join();
+    UpdateChecker::Shutdown();
     XBase::VIWebBridge::Shutdown();
     XBase::VIWebView::Shutdown();
     if (window_ && IsWindow(window_)) {
@@ -219,6 +221,7 @@ bool Menu::Initialize(HWND game) {
         XBase::Log::Warn("VI: 未找到 React 页面 " + pageDirectory + "ui.html");
     }
 
+    UpdateChecker::Start(kMenuVersion);
     RegisterBridgeMethods();
     XBase::VIWebBridge::Install();
     if (!XBase::VIWebView::Initialize(window_, pageDirectory, "ui.html")) {
@@ -501,6 +504,35 @@ void Menu::RegisterBridgeMethods() {
             XBase::Log::SetStackTraceEnabled(config_.stackTrace);
             SaveConfig();
             return XBase::Json::Value(config_.stackTrace);
+        });
+
+    XBase::VIWebBridge::RegisterMethod("update.status",
+        [](const XBase::Json::Value&) {
+            const UpdateChecker::Info info = UpdateChecker::Get();
+            XBase::Json::Value result;
+            result.Set("checking", info.checking);
+            result.Set("available", info.available);
+            result.Set("prompt", info.prompt);
+            result.Set("currentVersion", info.currentVersion);
+            result.Set("latestVersion", info.latestVersion);
+            result.Set("releaseUrl", info.releaseUrl);
+            result.Set("source", info.source);
+            result.Set("status", info.status);
+            return result;
+        });
+    XBase::VIWebBridge::RegisterMethod("update.check",
+        [](const XBase::Json::Value&) {
+            UpdateChecker::Refresh();
+            return XBase::Json::Value(true);
+        });
+    XBase::VIWebBridge::RegisterMethod("update.skip",
+        [](const XBase::Json::Value&) {
+            return XBase::Json::Value(UpdateChecker::SkipCurrentVersion());
+        });
+    XBase::VIWebBridge::RegisterMethod("update.later",
+        [](const XBase::Json::Value& params) {
+            return XBase::Json::Value(
+                UpdateChecker::SnoozeHours(params["hours"].AsInt(24)));
         });
 
     XBase::VIWebBridge::RegisterMethod("vi.runtime.reinitialize",

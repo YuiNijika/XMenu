@@ -91,6 +91,7 @@ project "XMenuVITests"
     files {
         "tests/vi_menu_tests.cpp",
         "core/Config.cpp",
+        "core/UpdateChecker.cpp",
         "data/Text.cpp"
     }
 

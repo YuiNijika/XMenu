@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Switch } from '@/components/ui/switch'
@@ -6,7 +7,7 @@ import { runAction } from '@/lib/actions'
 import { call } from '@/lib/bridge'
 import { useI18n } from '@/lib/i18n'
 import { Field, ValueRow } from '@/vi/components'
-import type { ViSettings } from '@/vi/types'
+import type { ViSettings, ViUpdateState } from '@/vi/types'
 
 type LogEntry = {
   level: string
@@ -15,6 +16,12 @@ type LogEntry = {
 }
 
 const Hotkeys = ['M', 'Insert', 'Home', 'Delete', 'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12']
+const UpdateStatusKeys: Record<string, string> = {
+  equal: 'vi.update.statusEqual',
+  localNewer: 'vi.update.statusLocalNewer',
+  remoteNewer: 'vi.update.statusRemoteNewer',
+  unknown: 'vi.update.statusUnknown',
+}
 
 export function ViSettingsPage() {
   const { t, lang } = useI18n()
@@ -22,6 +29,7 @@ export function ViSettingsPage() {
   const [hotkey, setHotkey] = useState('M')
   const [stackTrace, setStackTrace] = useState(true)
   const [allowUnknown, setAllowUnknown] = useState(false)
+  const [update, setUpdate] = useState<ViUpdateState | null>(null)
   const [entries, setEntries] = useState<LogEntry[]>([])
   const [total, setTotal] = useState(0)
 
@@ -45,10 +53,23 @@ export function ViSettingsPage() {
       .catch(() => setEntries([]))
   }
 
+  const loadUpdate = () => {
+    call<ViUpdateState>('update.status')
+      .then(setUpdate)
+      .catch(() => setUpdate(null))
+  }
+
   useEffect(() => {
     loadState()
+    loadUpdate()
     loadLog()
   }, [])
+
+  useEffect(() => {
+    if (!update?.checking) return
+    const timer = window.setInterval(loadUpdate, 1500)
+    return () => window.clearInterval(timer)
+  }, [update?.checking])
 
   const save = async () => {
     const ok = await runAction('settings.save', {
@@ -63,6 +84,29 @@ export function ViSettingsPage() {
   const changeLanguage = (code: string) => {
     if (code === lang) return
     void runAction('settings.setLanguage', { code }, 'settings.language')
+  }
+
+  const checkUpdate = async () => {
+    const ok = await runAction('update.check', undefined, 'vi.update.check')
+    if (ok) {
+      loadUpdate()
+    }
+  }
+
+  const openUpdate = () => {
+    void runAction('update.open', {
+      url: update?.releaseUrl || 'https://github.com/YuiNijika/XMenu/releases',
+    }, 'vi.update.open')
+  }
+
+  const skipUpdate = async () => {
+    const ok = await runAction('update.skip', undefined, 'vi.update.skip')
+    if (ok) loadUpdate()
+  }
+
+  const laterUpdate = async (hours: number, labelKey: string) => {
+    const ok = await runAction('update.later', { hours }, labelKey)
+    if (ok) loadUpdate()
   }
 
   return (
@@ -115,6 +159,54 @@ export function ViSettingsPage() {
           <ValueRow label={t('vi.settings.configPath')} value={state?.configPath || '—'} />
           <ValueRow label={t('vi.settings.logPath')} value={state?.logPath || '—'} />
           <ValueRow label={t('vi.settings.windowSize')} value={`${state?.width ?? '—'} × ${state?.height ?? '—'}`} />
+        </CardContent>
+      </Card>
+
+      <Card className="lg:col-span-2">
+        <CardHeader>
+          <CardTitle>{t('vi.update.title')}</CardTitle>
+          <CardDescription>{t('vi.update.hint')}</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <ValueRow
+            label={t('vi.update.local')}
+            value={<Badge variant="secondary">{update?.currentVersion || '—'}</Badge>}
+          />
+          <ValueRow
+            label={t('vi.update.remote')}
+            value={<Badge variant={update?.available ? 'default' : 'secondary'}>{update?.latestVersion || t('vi.update.statusUnknown')}</Badge>}
+          />
+          <ValueRow
+            label={t('vi.update.status')}
+            value={update?.checking ? t('vi.update.checking') : t(UpdateStatusKeys[update?.status ?? 'unknown'])}
+          />
+          <ValueRow
+            label={t('vi.update.source')}
+            value={update?.source || '—'}
+          />
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" disabled={update?.checking} onClick={() => void checkUpdate()}>
+              {update?.checking ? t('vi.update.checking') : t('vi.update.check')}
+            </Button>
+            <Button variant="outline" onClick={openUpdate}>
+              {t('vi.update.open')}
+            </Button>
+            <Button variant="outline" disabled={!update?.available} onClick={() => void skipUpdate()}>
+              {t('vi.update.skip')}
+            </Button>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs text-muted-foreground">{t('vi.update.later')}</span>
+            <Button variant="outline" size="sm" onClick={() => void laterUpdate(24, 'vi.update.later1d')}>
+              {t('vi.update.later1d')}
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => void laterUpdate(72, 'vi.update.later3d')}>
+              {t('vi.update.later3d')}
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => void laterUpdate(168, 'vi.update.later7d')}>
+              {t('vi.update.later7d')}
+            </Button>
+          </div>
         </CardContent>
       </Card>
 

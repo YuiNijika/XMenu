@@ -14,7 +14,7 @@ type Props = {
 }
 
 export function ViPlayerPage({ snapshot, refresh }: Props) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const player = snapshot?.player
   const [health, setHealth] = useState('200')
   const [wanted, setWanted] = useState([0])
@@ -23,6 +23,8 @@ export function ViPlayerPage({ snapshot, refresh }: Props) {
   const [x, setX] = useState('0')
   const [y, setY] = useState('0')
   const [z, setZ] = useState('0')
+  const [cashAmount, setCashAmount] = useState('100000')
+  const cash = snapshot?.cash
 
   const toggleGod = async (enabled: boolean) => {
     await runActionQuiet('vi.player.godMode', { enabled })
@@ -35,6 +37,9 @@ export function ViPlayerPage({ snapshot, refresh }: Props) {
     setY(player.position.y.toFixed(2))
     setZ(player.position.z.toFixed(2))
   }
+
+  const formatCash = (amount: number) =>
+    amount.toLocaleString(lang === 'zh' ? 'zh-CN' : 'en-US')
 
   return (
     <div className="grid gap-5 lg:grid-cols-2">
@@ -183,6 +188,61 @@ export function ViPlayerPage({ snapshot, refresh }: Props) {
               {formatVector(player?.position, 2)}
             </div>
           </Field>
+        </CardContent>
+      </Card>
+
+      <Card className="lg:col-span-2">
+        <CardHeader>
+          <CardTitle>{t('vi.player.cash')}</CardTitle>
+          <CardDescription>{t('vi.player.cashHint')}</CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-4 md:grid-cols-2">
+          <div>
+            <ValueRow
+              label={t('vi.player.cashValue')}
+              value={cash?.valid ? formatCash(cash.amount) : '—'}
+            />
+            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+              {cash?.valid
+                ? t('vi.player.cashVerified')
+                : cash?.available
+                  ? t('vi.player.cashWaiting')
+                  : t('vi.player.cashUnavailable')}
+            </p>
+          </div>
+          <div className="flex flex-col gap-3">
+            <NumberField
+              label={t('vi.player.cashAmount')}
+              value={cashAmount}
+              onChange={setCashAmount}
+              hint={t('vi.player.cashRange')}
+            />
+            <div className="flex flex-wrap gap-2">
+              <Button
+                onClick={() => {
+                  void runAction('vi.player.setCash', {
+                    amount: Number(cashAmount),
+                  }).then((ok) => {
+                    if (ok) refresh()
+                  })
+                }}
+              >
+                {t('vi.player.setCash')}
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  void runAction('vi.player.addCash', {
+                    delta: Number(cashAmount),
+                  }).then((ok) => {
+                    if (ok) refresh()
+                  })
+                }}
+              >
+                {t('vi.player.addCash')}
+              </Button>
+            </div>
+          </div>
         </CardContent>
       </Card>
     </div>

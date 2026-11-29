@@ -1,5 +1,6 @@
 #include "core/Config.hpp"
 #include "core/Ipc.hpp"
+#include "core/UpdateChecker.hpp"
 #include "data/Text.hpp"
 
 #include <cstdio>
@@ -105,12 +106,26 @@ void TestConfig() {
     std::remove(path.c_str());
 }
 
+void TestUpdateChecker() {
+    Check(xmv::UpdateChecker::CompareVersions("v0.1.0-vi", "v0.1.1") < 0,
+        "newer patch version wins");
+    Check(xmv::UpdateChecker::CompareVersions("v0.2.0", "v0.1.9") > 0,
+        "newer minor version wins");
+    Check(xmv::UpdateChecker::CompareVersions("v0.1.0", "v0.1.0") == 0,
+        "equal versions match");
+    Check(xmv::UpdateChecker::CompareVersions("v0.1.0-vi", "v0.1.0") < 0,
+        "pre-release sorts before release");
+    Check(xmv::UpdateChecker::CompareVersions("v0.1.1-vi", "v0.1.0") > 0,
+        "pre-release still compares numeric version");
+}
+
 } // namespace
 
 int main() {
     TestText();
     TestIpc();
     TestConfig();
+    TestUpdateChecker();
     std::printf("XMenuVI tests: %d checks, %d failures\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }

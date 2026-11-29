@@ -29,15 +29,25 @@ export type ViPlayer = {
 export type ViWeaponState = {
   hash: number
   quantity: number
+  actualQuantity: number
   dispatched: boolean
+  verified: boolean
   infiniteAmmo: boolean
   updatedAtMs: number
   handlers: {
     giveItem: boolean
     setCount: boolean
+    inventory: boolean
     infiniteAmmo: boolean
     clearInfiniteAmmo: boolean
   }
+}
+
+export type ViCash = {
+  amount: number
+  valid: boolean
+  available: boolean
+  updatedAtMs: number
 }
 
 export type ViVehicle = {
@@ -65,6 +75,7 @@ export type ViSnapshot = {
   weapon: ViWeaponState
   vehicle: ViVehicle
   world: ViWorld
+  cash: ViCash
 }
 
 export type ViWeapon = {
@@ -91,4 +102,15 @@ export type ViSettings = {
   allowUnknownProfile: boolean
   configPath: string
   logPath: string
+}
+
+export type ViUpdateState = {
+  checking: boolean
+  available: boolean
+  prompt: boolean
+  currentVersion: string
+  latestVersion: string
+  releaseUrl: string
+  source: string
+  status: string
 }
