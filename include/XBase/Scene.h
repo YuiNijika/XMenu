@@ -25,6 +25,10 @@ bool IsCutsceneRunning();
 const char* GetMissionStatus();
 bool FailMission();
 bool StartMission(int missionId);
+bool AbortMission();
+bool PassMission();
+bool SetMissionTimerFrozen(bool frozen);
+bool IsMissionTimerFrozen();
 bool SetFightingStyle(int style);
 bool SetWalkingStyle(int style);
 

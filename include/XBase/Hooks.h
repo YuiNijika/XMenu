@@ -39,6 +39,10 @@ void SetBackgroundInputActive(bool active);
 bool IsBackgroundInputActive();
 void SetBackgroundRenderActive(bool active);
 bool IsBackgroundRenderActive();
+// Requests ImGui frames for transient host overlays such as toast messages.
+// Unlike background render this does not capture input or keep the menu open.
+void SetNotificationRenderActive(bool active);
+bool IsNotificationRenderActive();
 void MaintainInputState();
 float GetFrameDeltaSeconds();
 bool IsKeyboardCaptureActive();

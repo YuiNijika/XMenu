@@ -133,6 +133,17 @@ export interface TargetActionsPayload {
   colorChannels: number
 }
 
+export interface TargetAppearance {
+  requestId: number
+  revision: number
+  modelId: number
+  colors: number[]
+  colorChannels: number
+  paintjob: number
+  upgrades: number[]
+  result: number
+}
+
 export type WorldTime = {
   hour: number
   minute: number

@@ -22,10 +22,11 @@ enum class Capability {
     Camera,
     Cheats,
     VehicleEffects,
-    Hooks,
-    Ui,
-    WebView,
-    Panel,
+ Hooks,
+ Ui,
+ WebView,
+ Panel,
+ Bounce,
 };
 
 enum class FeatureCapability {
@@ -117,10 +118,16 @@ enum class FeatureCapability {
     SceneParticle,
     SceneCutscene,
     SceneMission,
+    SceneMissionTimer,
+    SceneMissionPass,
     TeleportBasic,
     VisualHudRadar,
     VisualFilter,
     VisualRadarOptions,
+ BounceVehicles,
+ BouncePeople,
+ // 追加在末尾，避免改变既有后端的 ABI 枚举序号。
+ VehicleProofs,
 };
 
 // Domain queries are retained for compatibility. New integrations should use

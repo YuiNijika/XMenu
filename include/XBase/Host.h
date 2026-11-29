@@ -13,10 +13,12 @@ bool Install(const Callbacks& callbacks);
 void Shutdown();
 bool IsInstalled();
 
-// Shows a message through the game help text. Only safe from game logic
-// callbacks. From UI or render code use QueueMessage, which defers the call to
-// the next script event and keeps the render callback free of game state access.
+// Shows a transient XBase toast on the ImGui overlay. Messages may contain
+// UTF-8 text and can be posted from any thread. They never touch the game HUD
+// font pipeline, which is not safe for arbitrary multilingual text.
 bool ShowMessage(const char* message);
+// Queues a toast without blocking. The render callback consumes the queue and
+// expires each message automatically.
 bool QueueMessage(const char* message);
 
 } // namespace XBase::Host

@@ -20,6 +20,7 @@ enum class Domain : std::uint32_t {
     VehicleEffects = 1u << 12,
     WebView = 1u << 13,
     Panel = 1u << 14,
+    Bounce = 1u << 15,
 };
 
 using DomainMask = std::uint32_t;
@@ -43,7 +44,8 @@ constexpr DomainMask AllDomains =
     DomainBit(Domain::Cheats) |
     DomainBit(Domain::VehicleEffects) |
     DomainBit(Domain::WebView) |
-    DomainBit(Domain::Panel);
+    DomainBit(Domain::Panel) |
+    DomainBit(Domain::Bounce);
 
 extern bool s_gameInitialized;
 

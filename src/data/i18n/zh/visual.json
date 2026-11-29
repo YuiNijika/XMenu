@@ -18,6 +18,18 @@
   "visual.hideVehicleNames": "隐藏载具名",
   "visual.nightVision": "夜视",
   "visual.infrared": "热成像",
+  "visual.sectionBounce": "音乐弹跳",
+  "visual.bounceHint": "按节拍对车辆和人物做压缩与拉伸，只影响渲染，不改变物理、碰撞和操控。",
+  "visual.bounceVehicles": "汽车弹跳",
+  "visual.bounceOtherVehicles": "其他载具弹跳",
+  "visual.bouncePeople": "人物弹跳",
+  "visual.bounceBpm": "节拍 BPM",
+  "visual.bounceAmplitude": "弹跳幅度",
+  "visual.bounceEasing": "缓动曲线",
+  "visual.easingLinear": "线性",
+  "visual.easingSine": "正弦",
+  "visual.easingQuadratic": "二次",
+  "visual.easingBounce": "回弹",
   "visual.sectionDisplay": "显示",
   "visual.sectionRadarOptions": "雷达选项"
 }

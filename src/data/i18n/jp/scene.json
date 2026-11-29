@@ -33,5 +33,8 @@
   "scene.startMission": "ミッション開始",
   "scene.noMissions": "現在実行中のミッションはありません。",
   "scene.missionListHint": "リスト項目をクリックすると対応するミッションを開始します。",
-  "scene.failMission": "現在のミッションを失敗させる"
+  "scene.failMission": "現在のミッションを失敗させる",
+  "scene.freezeMissionTimer": "ミッションタイマーを停止",
+  "scene.abortMission": "現在のミッションを中止",
+  "scene.passMission": "ミッションを強制クリア"
 }

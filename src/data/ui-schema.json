@@ -245,6 +245,21 @@
               ]
             },
             {
+              "id": "bounce",
+              "labelKey": "visual.sectionBounce",
+              "hintKey": "visual.bounceHint",
+              "capability": "BounceVehicles",
+              "columns": 2,
+              "controls": [
+                { "id": "visual.bounceVehicles", "kind": "toggle", "labelKey": "visual.bounceVehicles", "state": "BounceVehicles", "capability": "BounceVehicles", "onChange": "Bounce.Sync" },
+                { "id": "visual.bounceOtherVehicles", "kind": "toggle", "labelKey": "visual.bounceOtherVehicles", "state": "BounceOtherVehicles", "capability": "BounceVehicles", "onChange": "Bounce.Sync" },
+                { "id": "visual.bouncePeople", "kind": "toggle", "labelKey": "visual.bouncePeople", "state": "BouncePeople", "capability": "BouncePeople", "onChange": "Bounce.Sync" },
+                { "id": "visual.bounceBpm", "kind": "float", "labelKey": "visual.bounceBpm", "state": "BounceBpm", "min": 20, "max": 300, "step": 1, "format": "%.0f", "onChange": "Bounce.Sync" },
+                { "id": "visual.bounceAmplitude", "kind": "float", "labelKey": "visual.bounceAmplitude", "state": "BounceAmplitude", "min": 0, "max": 0.75, "step": 0.01, "format": "%.2f", "onChange": "Bounce.Sync" },
+                { "id": "visual.bounceEasing", "kind": "select", "labelKey": "visual.bounceEasing", "source": "bounceEasing" }
+              ]
+            },
+            {
               "id": "filter",
               "labelKey": "visual.filter",
               "capability": "VisualFilter",
@@ -319,6 +334,17 @@
                 { "id": "scene.walkStyle", "kind": "int", "labelKey": "scene.walkStyle", "state": "SceneWalkStyle", "min": 0, "max": 21, "step": 1 },
                 { "id": "scene.applyFightStyle", "kind": "action", "labelKey": "scene.applyFightStyle" },
                 { "id": "scene.applyWalkStyle", "kind": "action", "labelKey": "scene.applyWalkStyle" }
+              ]
+            },
+            {
+              "id": "missionControl",
+              "labelKey": "scene.missions",
+              "columns": 3,
+              "capability": "SceneMissionTimer",
+              "controls": [
+                { "id": "scene.freezeMissionTimer", "kind": "toggle", "labelKey": "scene.freezeMissionTimer", "state": "SceneMissionTimerFrozen" },
+                { "id": "scene.abortMission", "kind": "action", "labelKey": "scene.abortMission" },
+                { "id": "scene.passMission", "kind": "action", "labelKey": "scene.passMission" }
               ]
             }
           ]

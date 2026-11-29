@@ -1,11 +1,11 @@
 <div align="center">
 
-# XMenu for GTA III / Vice City / San Andreas
+# XMenu for GTA III / Vice City / San Andreas / VI
 
-一个简单但功能比较全面的 GTA 三部曲 ASI 菜单。  
+一个简单但功能比较全面的 GTA 菜单，覆盖三部曲与 GTA VI。  
 By **鼠子(YuiNijika)**
 
-A simple yet feature-rich ASI menu for GTA III, GTA Vice City, and GTA San Andreas.
+A simple yet feature-rich menu for GTA III, GTA Vice City, GTA San Andreas, and GTA VI.
 
 [![GitHub](https://img.shields.io/badge/GitHub-XMenu-181717?style=for-the-badge&logo=github)](https://github.com/YuiNijika/XMenu)
 [![GTAMODX](https://img.shields.io/badge/GTAMODX-XMenu-2ea44f?style=for-the-badge)](https://gtamodx.com/mods/xmenu)
@@ -25,7 +25,7 @@ A simple yet feature-rich ASI menu for GTA III, GTA Vice City, and GTA San Andre
 
 ## 这是什么
 
-XMenu 是一个面向 GTA III、GTA Vice City、GTA San Andreas 的 ASI 菜单，目标是安装简单、功能直观、三端共用同一套使用体验。
+XMenu 是一个面向 GTA III、GTA Vice City、GTA San Andreas 与 GTA VI 的菜单。三部曲使用同一套 ASI 菜单，GTA VI 使用下文所述的独立 x64 版本，目标是安装简单、功能直观。
 
 它不是大型整合包，也不会替换游戏主程序。把文件放到游戏目录后，通过 ASI Loader 加载即可使用，也可使用仓库附带的安装器一键部署。
 
@@ -63,6 +63,9 @@ XMenu 是一个面向 GTA III、GTA Vice City、GTA San Andreas 的 ASI 菜单�
 - **列表模式**：上下选择，支持键盘、滚轮与鼠标，数值可弹窗输入，长列表可折叠
 - 两种模式共用主题色，设置页可切换
 
+> GTA III 的独占全屏交换链会盖住网页叠层，因此 WebUI 只在窗口化或无边框模式下可用；
+> III 默认使用无边框 + ImGui，切换到 WebUI 后重启游戏即可。独占全屏时会自动回退 ImGui。
+
 ### San Andreas
 
 部分能力主要面向 SA，例如载具霓虹、自由相机、俯视相机、随机作弊、场景粒子与过场。III / VC 以各端实际可用功能为准。
@@ -92,6 +95,34 @@ XMenu 是一个面向 GTA III、GTA Vice City、GTA San Andreas 的 ASI 菜单�
 | GTA III | D3D8to9 + D3D9 | 需要 D3D8to9 |
 | GTA Vice City | D3D8to9 + D3D9 | 需要 D3D8to9 |
 | GTA San Andreas | D3D9 | 原生 D3D9 |
+| GTA VI | D3D11（独立菜单窗口） | x64 外部注入，不使用 ASI Loader |
+
+### GTA VI
+
+GTA VI 菜单位于 `vi` 目录，产物为 `XMenuVI.dll` 与 `XMenuVILoader.exe`。它通过独立 Win32 + D3D11 + ImGui 窗口绘制，不修改游戏渲染链，运行时能力全部由 XBase 的 `XBase::VI` 后端提供。
+
+| 文件 | 用途 |
+| --- | --- |
+| `XMenuVI.dll` | 菜单本体，注入游戏进程后运行 |
+| `XMenuVILoader.exe` | 列出窗口、按 PID 注入、显示菜单、请求卸载 |
+| `XMenuVITests.exe` | 配置、文案与 IPC 单元测试 |
+| `XMenuVITestHost.exe` | 注入与卸载冒烟测试宿主 |
+
+构建顺序：
+
+```bat
+cd /d F:\GTA\DEV\XBase
+BuildVI.bat Release --no-pause
+
+cd /d F:\GTA\DEV\XMenu
+BuildVI.bat Release --no-pause
+```
+
+运行 `XMenuVILoader.exe`，选择游戏窗口后注入；回到游戏按 `Insert` 打开，`Esc` 关闭。已经注入过时可执行 `XMenuVILoader.exe --show <PID>`，卸载执行 `XMenuVILoader.exe --eject <PID>`。
+
+配置写入 `<游戏根目录>\XBase\Mods\XMenu\vi.config.json`，日志写入 `<游戏根目录>\XBase\Mods\XMenu\debug.log`。当前已验证版本为 `Scarlett 1.0.2.1`，其他版本默认只允许诊断，不保证 Native 可用。
+
+详细说明见 [vi/README_zh.md](./vi/README_zh.md)。
 
 ## 运行依赖
 

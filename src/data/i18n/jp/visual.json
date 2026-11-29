@@ -18,6 +18,18 @@
   "visual.hideVehicleNames": "車両名を隠す",
   "visual.nightVision": "暗視",
   "visual.infrared": "赤外線",
+  "visual.sectionBounce": "ミュージックバウンス",
+  "visual.bounceHint": "ビートに合わせて車両と人物を圧縮・伸張します。描画のみに影響し、物理・衝突・操作は変わりません。",
+  "visual.bounceVehicles": "車両の弾み",
+  "visual.bounceOtherVehicles": "その他の乗り物",
+  "visual.bouncePeople": "人物の弾み",
+  "visual.bounceBpm": "ビート BPM",
+  "visual.bounceAmplitude": "弾みの強さ",
+  "visual.bounceEasing": "イージング",
+  "visual.easingLinear": "リニア",
+  "visual.easingSine": "サイン",
+  "visual.easingQuadratic": "二次",
+  "visual.easingBounce": "バウンス",
   "visual.sectionDisplay": "表示",
   "visual.sectionRadarOptions": "レーダー設定"
 }

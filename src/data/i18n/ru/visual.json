@@ -18,6 +18,18 @@
   "visual.hideVehicleNames": "Скрыть названия транспорта",
   "visual.nightVision": "ПНВ",
   "visual.infrared": "Тепловизор",
+  "visual.sectionBounce": "Музыкальный отскок",
+  "visual.bounceHint": "Сжатие и растяжение транспорта и пешеходов в такт музыке. Меняется только отрисовка; физика, столкновения и управление не затрагиваются.",
+  "visual.bounceVehicles": "Отскок транспорта",
+  "visual.bounceOtherVehicles": "Другой транспорт",
+  "visual.bouncePeople": "Отскок пешеходов",
+  "visual.bounceBpm": "BPM ритма",
+  "visual.bounceAmplitude": "Амплитуда",
+  "visual.bounceEasing": "Сглаживание",
+  "visual.easingLinear": "Линейное",
+  "visual.easingSine": "Синусоида",
+  "visual.easingQuadratic": "Квадратичное",
+  "visual.easingBounce": "С отскоком",
   "visual.sectionDisplay": "Отображение",
   "visual.sectionRadarOptions": "Настройки радара"
 }

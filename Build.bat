@@ -188,6 +188,29 @@ if not exist "build\bin\XMenuInstaller.exe" (
     goto fail
 )
 
+rem GTA VI 模块由独立的 x64 工程构建（build\bin\vi），这里把产物暂存到安装器
+rem 同目录与 vi\dist 供安装器离线回退使用，避免依赖发布包是否携带 VI 文件。
+if exist "build\bin\vi\XMenuVI.dll" (
+    if not exist "build\bin\vi\dist" mkdir "build\bin\vi\dist"
+    for %%F in (XMenuVI.dll XMenuVILoader.exe) do (
+        if exist "build\bin\vi\%%F" (
+            copy /Y "build\bin\vi\%%F" "build\bin\vi\dist\%%F" >nul
+            if errorlevel 1 (
+                echo [Warning] Failed to stage %%F to build\bin\vi\dist
+            )
+            copy /Y "build\bin\vi\%%F" "build\bin\%%F" >nul
+            if errorlevel 1 (
+                echo [Warning] Failed to stage %%F to build\bin
+            )
+        ) else (
+            echo [Warning] GTA VI file not found: build\bin\vi\%%F
+        )
+    )
+    echo [Info] Staged GTA VI files to build\bin and build\bin\vi\dist
+) else (
+    echo [Warning] GTA VI build output not found at build\bin\vi; installer needs VI files in the Release package.
+)
+
 call :stage_data
 if errorlevel 1 goto fail
 
@@ -238,6 +261,7 @@ echo   build\bin\XMenuSA.asi
 echo   build\bin\XMenuVC.asi
 echo   build\bin\XMenuIII.asi
 echo   build\bin\XMenuInstaller.exe
+echo   build\bin\XMenuVI.dll + XMenuVILoader.exe + build\bin\vi\dist\
 echo   build\bin\XBase\Library\XBase{SA,VC,III}.dll
 echo   build\bin\XBase\Library\panel\index.html
 echo   build\bin\XBase\Mods\XMenu\data\{sa,vc,iii}\*.json
@@ -257,7 +281,8 @@ for %%P in (XMenuSA XMenuVC XMenuIII XMenuInstaller) do (
 )
 
 rem Any generated target crossing into XBase sources or legacy SDKs is invalid.
-findstr /S /I /M /C:"..\XBase" /C:"../XBase" /C:"PayloadEntry.cpp" /C:"BootstrapEntry.cpp" /C:"plugin-sdk" /C:"plugin.h" /C:"plugin_sa" /C:"plugin_vc" /C:"plugin_III" /C:"PSDK_DIR" /C:"PLUGIN_SDK_DIR" /C:"imgui" /C:"kiero" /C:"MinHook" /C:"MH_" "build\*.vcxproj" "build\*.sln" >nul 2>nul
+rem 只检查顶层 Win32 工程；build\vi 下的 GTA VI x64 项目有意直接复用 XBase 的 ImGui 后端。
+findstr /I /M /C:"..\XBase" /C:"../XBase" /C:"PayloadEntry.cpp" /C:"BootstrapEntry.cpp" /C:"plugin-sdk" /C:"plugin.h" /C:"plugin_sa" /C:"plugin_vc" /C:"plugin_III" /C:"PSDK_DIR" /C:"PLUGIN_SDK_DIR" /C:"imgui" /C:"kiero" /C:"MinHook" /C:"MH_" "build\*.vcxproj" "build\*.sln" >nul 2>nul
 if not errorlevel 1 (
     echo [Error] Generated projects crossed the staged XBase SDK boundary.
     exit /b 1

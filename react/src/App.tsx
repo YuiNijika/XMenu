@@ -13,6 +13,7 @@ import { WeaponPage } from '@/pages/weapon'
 import { WorldPage } from '@/pages/world'
 import { TargetingPage } from '@/pages/targeting'
 import { ModCatalog } from '@/components/mod-catalog'
+import { TargetAppearanceDialog } from '@/components/target-appearance'
 import { Button } from '@/components/ui/button'
 import { call, isBridgeAvailable, rawCall, type CapabilityReport } from '@/lib/bridge'
 import { I18nProvider, useI18n } from '@/lib/i18n'
@@ -88,6 +89,7 @@ function MenuApp() {
         </Alert>
       ) : null}
       {renderPage(current.id, report, info)}
+      <TargetAppearanceDialog />
     </Shell>
   )
 }

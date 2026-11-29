@@ -22,6 +22,7 @@
 #include "utils/AppConfig.h"
 #include "resources/ResourceData.h"
 #include "controllers/ReactUi.h"
+#include "plugins/XMenuPluginHost.h"
 #include "ui/Widget.h"
 #include "ui/MenuState.h"
 #include "ui/GuiTheme.h"
@@ -42,6 +43,7 @@
 #include "controllers/Teleport.h"
 #include "controllers/World.h"
 #include "controllers/Ped.h"
+#include "controllers/Scene.h"
 #include "controllers/BulletAssist.h"
 
 #include "../Identity.h"
@@ -410,7 +412,13 @@ namespace Menu {
             if (Controllers::ReactUi::Enable(true)) {
                 AppConfig::SetUiMode("react");
             } else {
-                AppConfig::SetUiMode("imgui");
+                const bool windowedRequired =
+                    std::strcmp(XBase::Runtime::GetGameKey(), "iii") == 0
+                    && XBase::Hooks::GetWindowMode() == XBase::Hooks::WindowMode::Fullscreen;
+                if (!windowedRequired) {
+                    AppConfig::SetUiMode("imgui");
+                }
+                MenuState::ReactUi = false;
                 const std::string fallbackNotice =
                     std::string(T("settings.uiMode.fallback")) + " " + MenuState::ReactUiFallbackReason;
                 MenuState::ShowNotice(fallbackNotice.c_str(), 4.0, true);
@@ -1029,6 +1037,7 @@ namespace Menu {
 }
 void Menu::Process() {
     Controllers::World::ProcessHost();
+    Controllers::Scene::ProcessHost();
     Pages::Player::Process();
     Pages::Vehicle::Process();
     Pages::Weapon::Process();
@@ -1048,7 +1057,8 @@ void Menu::Process() {
         || MenuState::WeaponVehicleEsp
         || MenuState::WeaponVehicleColEsp
         || MenuState::WeaponBulletTrack
-        || XBase::Targeting::GetConfig().enabled);
+        || XBase::Targeting::GetConfig().enabled
+        || XMenuPluginHost::WantsBackgroundRender());
 }
 
 void Menu::NotifySurfaceChanged() {

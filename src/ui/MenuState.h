@@ -163,6 +163,7 @@ namespace MenuState {
     inline char SceneCutsceneName[64] = "";
     inline char SceneCutsceneInterior[64] = "0";
     inline int SceneMissionIndex = 0;
+    inline bool SceneMissionTimerFrozen = false;
     inline bool VisualHud = true;
     inline bool VisualRadar = true;
     inline bool VisualFilter = false;
@@ -176,6 +177,12 @@ namespace MenuState {
     inline bool VisualHideVehicleNames = false;
     inline bool VisualNightVision = false;
     inline bool VisualInfrared = false;
+    inline bool BounceVehicles = false;
+    inline bool BounceOtherVehicles = false;
+    inline bool BouncePeople = false;
+    inline float BounceBpm = 135.0f;
+    inline float BounceAmplitude = 0.20f;
+    inline int BounceEasing = 1;
     inline int PlayerSkinModel = 0;
     inline int PlayerClothesTexture = 0;
     inline int PlayerClothesModel = 0;

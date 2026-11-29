@@ -7,6 +7,7 @@ interface LanguageIndex {
 
 export const DefaultLanguage = 'zh'
 const DataRoot = './data/i18n'
+const LanguageList = ['zh', 'en', 'jp', 'ru'] as const
 
 export async function fetchJson<T>(path: string): Promise<T | null> {
     try {
@@ -53,8 +54,11 @@ export async function loadDictionary(lang: string, fallbackLanguage = DefaultLan
         const fallback = language.fallback ? await chain(language.fallback, next) : {}
         return { ...fallback, ...language.entries }
     }
-    const [defaults, requested, configured, current] = await Promise.all([
-        chain(DefaultLanguage), chain(lang), chain(fallbackLanguage), read(lang),
-    ])
-    return { ...defaults, ...requested, ...configured, ...current.entries }
+ const available = await Promise.all(LanguageList.map((code) => read(code)))
+ const knownFallbacks = available.map((language) => language.fallback).filter((code): code is string => Boolean(code))
+ const rootFallback = [DefaultLanguage, ...knownFallbacks].find((code) => code !== lang) ?? DefaultLanguage
+ const requested = await chain(lang)
+ const configured = await chain(fallbackLanguage)
+ const fallback = await chain(rootFallback)
+ return { ...fallback, ...requested, ...configured }
 }

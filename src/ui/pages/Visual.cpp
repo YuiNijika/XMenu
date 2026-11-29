@@ -7,6 +7,7 @@
 #include "utils/JsonLoader.h"
 #include "integration/XBaseBridge.h"
 #include <XBase/Platform.h>
+#include <XBase/Bounce.h>
 #include <XBase/UI.h>
 #include <XBase/Visual.h>
 #include <cstdio>
@@ -97,6 +98,17 @@ namespace {
 
 namespace Pages::Visual {
     void Process() {
+        const bool canBounceVehicles = XBaseBridge::HasCapability(XBase::FeatureCapability::BounceVehicles);
+        const bool canBouncePeople = XBaseBridge::HasCapability(XBase::FeatureCapability::BouncePeople);
+        XBase::Bounce::Settings bounce;
+        bounce.enabled = canBounceVehicles && MenuState::BounceVehicles;
+        bounce.otherVehicles = canBounceVehicles && MenuState::BounceOtherVehicles;
+        bounce.people = canBouncePeople && MenuState::BouncePeople;
+        bounce.bpm = MenuState::BounceBpm;
+        bounce.amplitude = MenuState::BounceAmplitude;
+        bounce.easing = MenuState::BounceEasing;
+        XBase::Bounce::SetSettings(bounce);
+
         if (!XBaseBridge::HasCapability(XBase::FeatureCapability::VisualHudRadar)) {
             MenuState::VisualHud = true;
             MenuState::VisualRadar = true;
@@ -135,6 +147,7 @@ namespace Pages::Visual {
         const bool hasHudRadar = XBaseBridge::HasCapability(XBase::FeatureCapability::VisualHudRadar);
         const bool hasFilter = XBaseBridge::HasCapability(XBase::FeatureCapability::VisualFilter);
         const bool hasRadarOptions = XBaseBridge::HasCapability(XBase::FeatureCapability::VisualRadarOptions);
+        const bool hasBounce = XBaseBridge::HasCapability(XBase::FeatureCapability::BounceVehicles);
 
         // 显示、雷达选项与滤镜开关都交给界面注册表，网页界面读的是同一份配置
         if (!UiSchema::DrawSection("visual", "visualMain", "display")) {
@@ -174,6 +187,11 @@ namespace Pages::Visual {
             });
         }
 #endif
+
+        if (hasBounce) {
+            UI::SpacingSeparator();
+            UiSchema::DrawSection("visual", "visualMain", "bounce");
+        }
 
         UI::SpacingSeparator();
         XBase::UI::Disabled(!hasFilter, [&] {

@@ -154,6 +154,7 @@ using ActionFn = std::function<void()>;
 
 // 挂载一整个模组的界面，同一个 modId 重复挂载会整体替换
 bool Mount(const ModSpec& spec);
+bool MountJson(const char* specJson);
 void Unmount(const std::string& modId);
 
 // 钩子。控件必须先出现在 Mount 的结构里，绑定才有意义

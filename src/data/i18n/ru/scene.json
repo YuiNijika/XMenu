@@ -33,5 +33,8 @@
   "scene.startMission": "Начать миссию",
   "scene.noMissions": "Сейчас нет активной миссии.",
   "scene.missionListHint": "Нажмите элемент списка, чтобы сразу начать миссию.",
-  "scene.failMission": "Провалить текущую миссию"
+  "scene.failMission": "Провалить текущую миссию",
+  "scene.freezeMissionTimer": "Заморозить таймер миссии",
+  "scene.abortMission": "Прервать текущую миссию",
+  "scene.passMission": "Принудительно пройти миссию"
 }

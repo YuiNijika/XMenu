@@ -7,12 +7,14 @@
 #include <cstddef>
 #include <cstdint>
 
-#define XBASE_ABI_VERSION 4u
+#define XBASE_ABI_VERSION 5u
 #define XBASE_GET_RUNTIME_NAME "xbaseGetRuntime"
 
 // 面板段的起点。共享库可能比 mod 的头文件旧，调用方拿这个偏移判断表里有没有这一段，
 // 判断比直接读函数指针安全，缺字段时读出来的是别人的函数
 #define XBASE_ABI_PANEL_OFFSET offsetof(XBaseRuntime, panelMount)
+// 插件段起点。宿主用这个偏移判断共享库是否已经带有 XPlugins 接口。
+#define XBASE_ABI_PLUGINS_OFFSET offsetof(XBaseRuntime, setHostServices)
 
 // 只有共享运行时工程会定义 XBASE_RUNTIME_DLL，其余工程把入口当成普通声明
 #if defined(XBASE_RUNTIME_DLL)
@@ -24,6 +26,71 @@
 extern "C" {
 
 struct XBaseRuntime;
+
+// 宿主服务桥。XMenu 拥有游戏逻辑与渲染时，用这张表把插件请求转发回宿主，
+// 避免共享运行时再起一套 gameplay/UI。没有宿主注册时，运行时使用自身实现。
+// 所有字符串均为 UTF-8；回调在游戏线程执行；只使用 C 类型，禁止跨 DLL 传 STL。
+struct XBaseHostServices {
+    std::uint32_t size;
+    std::uint32_t abiVersion;
+    const char* owner;
+    void* userData;
+
+    // 面板。留空表示由共享运行时自己的 Panel 接管。
+    int (*panelMount)(const char* specJson, void* userData);
+    void (*panelUnmount)(const char* modId, void* userData);
+    int (*panelBindValue)(
+        const char* controlId,
+        double (*read)(void*),
+        void (*write)(double, void*),
+        void* callbackUserData,
+        void* userData);
+    int (*panelBindText)(
+        const char* controlId,
+        int (*read)(char*, std::uint32_t, void*),
+        void (*write)(const char*, void*),
+        void* callbackUserData,
+        void* userData);
+    int (*panelBindAction)(
+        const char* controlId,
+        void (*run)(void*),
+        void* callbackUserData,
+        void* userData);
+    void (*panelNotifyChanged)(const char* controlId, double value, void* userData);
+    void (*panelNotifyTextChanged)(const char* controlId, const char* value, void* userData);
+    int (*panelAvailable)(void* userData);
+    void (*panelShow)(const char* modId, void* userData);
+    void (*panelHide)(void* userData);
+
+    // 游戏只读快照与低频动作。写入或受限动作统一走 gameInvoke。
+    // 缓冲区协议与 ABI 字符串一致：返回含结尾空字符的所需长度，容量不足不写入。
+    int (*gameSnapshot)(char* buffer, std::uint32_t capacity, void* userData);
+    int (*gameInvoke)(
+        const char* command,
+        const char* argsJson,
+        char* outputBuffer,
+        std::uint32_t capacity,
+        void* userData);
+    int (*isKeyDown)(int key, void* userData);
+
+    float (*frameDelta)(void* userData);
+    int (*worldReady)(void* userData);
+    int (*menuVisible)(void* userData);
+    void (*queueMessage)(const char* message, void* userData);
+
+    // 插件 Overlay 绘制。宿主在自身 ImGui 帧内调用 pluginsRender 后，
+    // 运行时会回调这组函数，保证只存在一个渲染上下文。
+    void (*drawText)(float x, float y, std::uint32_t color, const char* value, void* userData);
+    void (*drawRectFilled)(
+        float x1, float y1, float x2, float y2, std::uint32_t color, void* userData);
+    void (*drawRect)(
+        float x1, float y1, float x2, float y2,
+        std::uint32_t color, float thickness, void* userData);
+    void (*drawLine)(
+        float x1, float y1, float x2, float y2,
+        std::uint32_t color, float thickness, void* userData);
+    void (*getDisplaySize)(float* width, float* height, void* userData);
+};
 
 using XBaseGetRuntimeFn = const XBaseRuntime* (*)(std::uint32_t abiVersion);
 
@@ -122,6 +189,17 @@ struct XBaseRuntime {
     // v4 追加。文本控件使用调用方缓冲区协议，避免跨 /MT DLL 传递 STL 字符串。
     int (*panelBindText)(const char* controlId, int (*read)(char*, std::uint32_t, void*), void (*write)(const char*, void*), void* userData);
     void (*panelNotifyTextChanged)(const char* controlId, const char* value);
+
+    // v5 追加。XPlugins。
+    int (*pluginsDirectory)(char* buffer, std::uint32_t capacity);
+    int (*setHostServices)(const XBaseHostServices* services);
+    void (*clearHostServices)();
+    void (*pluginsRender)();
+    int (*pluginsListJson)(char* buffer, std::uint32_t capacity);
+    int (*pluginsStatusJson)(const char* pluginId, char* buffer, std::uint32_t capacity);
+    int (*pluginsReload)(const char* pluginId);
+    int (*pluginsSetEnabled)(const char* pluginId, int enabled);
+    int (*pluginsOpenLog)(const char* pluginId);
 };
 
 } // extern "C"

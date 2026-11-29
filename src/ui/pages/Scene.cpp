@@ -328,6 +328,12 @@ namespace Pages::Scene {
                 XBase::UI::TextWrapped(Controllers::Scene::GetMissionStatus());
                 XBase::UI::Spacing();
 
+                XBase::UI::Disabled(
+                    !XBaseBridge::HasCapability(XBase::FeatureCapability::SceneMissionTimer), [&] {
+                XBase::UI::Checkbox(T("scene.freezeMissionTimer"), MenuState::SceneMissionTimerFrozen);
+                });
+
+                UI::SpacingSeparator();
                 UI::PushItemWidth(120);
                 UI::InputInt(T("scene.missionIndex"), &MenuState::SceneMissionIndex, 1, 1);
                 UI::PopItemWidth();
@@ -335,10 +341,18 @@ namespace Pages::Scene {
                 if (UI::Button(T("scene.startMission"), 1)) {
                     Controllers::Scene::StartMission(MenuState::SceneMissionIndex);
                 }
-                
-                if (UI::Button(T("scene.failMission"), 1)) {
-                    Controllers::Scene::FailMission();
+
+                XBase::UI::Spacing();
+                if (UI::Button(T("scene.abortMission"), 2)) {
+                    Controllers::Scene::AbortMission();
                 }
+                XBase::UI::SameLine();
+                XBase::UI::Disabled(
+                    !XBaseBridge::HasCapability(XBase::FeatureCapability::SceneMissionPass), [&] {
+                if (UI::Button(T("scene.passMission"), 2)) {
+                    Controllers::Scene::PassMission();
+                }
+                });
 
                 UI::SpacingSeparator();
                 XBase::UI::TextWrapped(T("scene.missionListHint"));

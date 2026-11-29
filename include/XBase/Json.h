@@ -35,6 +35,8 @@ struct Value {
 
     const Value& operator[](const std::string& key) const;
     const Value& operator[](std::size_t index) const;
+    Value& operator[](const std::string& key);
+    Value& operator[](std::size_t index);
 
     // 数组与对象通用的元素数；对象的键顺序不保证
     std::size_t Size() const;

@@ -73,6 +73,9 @@ bool Close(WebViewId id);
 // 此时宿主必须在占位矩形内调用 DrawPanel 并转发面板输入。
 bool UsesCaptureMode();
 bool UsesCaptureMode(WebViewId id);
+// 贴图回显时页面输入焦点由内部轮询维护，宿主据此让出菜单热键，避免在输入框里打字时被关掉
+bool IsTextInputFocused();
+bool IsTextInputFocused(WebViewId id);
 void DrawPanel(const Rect& bounds);
 void DrawPanel(WebViewId id, const Rect& bounds);
 void ForwardPanelInput(const Rect& bounds, Vec2 mouse, bool mouseDown, float wheelDelta);

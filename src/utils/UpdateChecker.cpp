@@ -4,6 +4,7 @@
 #include <XBase/Platform.h>
 #include <atomic>
 #include <cctype>
+#include <condition_variable>
 #include <ctime>
 #include <cstdio>
 #include <mutex>
@@ -30,16 +31,26 @@ namespace {
     }
 
     std::mutex updateMutex;
+    std::mutex fileMutex;
+    std::mutex workerMutex;
+    std::condition_variable workerCv;
+    std::thread worker;
+    bool workerStop = false;
+    bool workerWake = false;
+    bool workerBusy = false;
+    std::string pendingVersion;
+    std::string configuredCurrentVersion;
+    bool pendingUseCache = false;
     std::atomic<bool> checking{ false };
     std::atomic<bool> started{ false };
     std::atomic<bool> dismissed{ false };
     std::atomic<bool> debugUpdateDialog{ false };
-    std::string configuredCurrentVersion;
     UpdateChecker::UpdateInfo updateInfo;
     UpdateChecker::PromptPolicy promptPolicy;
-    bool forcePrompt = false;
+    std::atomic<bool> forcePrompt{ false };
 
     void LoadPromptPolicy() {
+        std::lock_guard<std::mutex> fileLock(fileMutex);
         AppConfig::UpdatePromptState state;
         AppConfig::LoadUpdatePromptState(state);
         promptPolicy.remindAfter = state.remindAfter;
@@ -48,6 +59,7 @@ namespace {
     }
 
     void SavePromptPolicy() {
+        std::lock_guard<std::mutex> fileLock(fileMutex);
         AppConfig::UpdatePromptState state;
         state.remindAfter = promptPolicy.remindAfter;
         state.skippedVersion = promptPolicy.skippedVersion;
@@ -272,6 +284,7 @@ namespace {
     }
 
     bool LoadCache(std::string& latestVersion, std::string& releaseUrl, UpdateChecker::UpdateSource& source) {
+        std::lock_guard<std::mutex> fileLock(fileMutex);
         AppConfig::UpdateCache cache;
         if (!AppConfig::LoadUpdateCache(cache)) {
             DebugUpdate(std::string("缓存不存在：") + AppConfig::GetConfigPath());
@@ -296,6 +309,7 @@ namespace {
     }
 
     void SaveCache(const std::string& latestVersion, const std::string& releaseUrl, UpdateChecker::UpdateSource source) {
+        std::lock_guard<std::mutex> fileLock(fileMutex);
         AppConfig::UpdateCache cache;
         cache.timestamp = static_cast<long long>(std::time(nullptr));
         cache.tagName = latestVersion;
@@ -388,6 +402,38 @@ namespace {
         Log::Warn("更新检查失败：GTAMODX 与 GitHub 均不可用");
         checking = false;
     }
+
+    void WorkerLoop() {
+        std::unique_lock<std::mutex> lock(workerMutex);
+        while (!workerStop) {
+            workerCv.wait(lock, [] {
+                return workerStop || workerWake;
+            });
+            if (workerStop) break;
+            workerWake = false;
+            workerBusy = true;
+            const std::string version = pendingVersion;
+            const bool useCache = pendingUseCache;
+            lock.unlock();
+
+            CheckLatestRelease(version, useCache);
+
+            lock.lock();
+            workerBusy = false;
+            workerCv.notify_all();
+        }
+    }
+
+    bool RequestCheck(const std::string& version, bool useCache) {
+        std::lock_guard<std::mutex> lock(workerMutex);
+        if (workerStop || !worker.joinable()) return false;
+        if (workerBusy || workerWake) return false;
+        pendingVersion = version;
+        pendingUseCache = useCache;
+        workerWake = true;
+        workerCv.notify_all();
+        return true;
+    }
 }
 
 namespace UpdateChecker {
@@ -396,17 +442,23 @@ namespace UpdateChecker {
     }
 
     void Start(const char* currentVersion) {
-        if (!currentVersion || started.exchange(true)) {
+        if (!currentVersion || started.exchange(true) || worker.joinable()) {
             return;
         }
 
         {
             std::lock_guard<std::mutex> lock(updateMutex);
             LoadPromptPolicy();
+            configuredCurrentVersion = currentVersion;
         }
         ApplyVersionInfo(currentVersion, "", "", UpdateSource::Unknown);
-        configuredCurrentVersion = currentVersion;
-        std::thread(CheckLatestRelease, std::string(currentVersion), true).detach();
+
+        {
+            std::lock_guard<std::mutex> lock(workerMutex);
+            workerStop = false;
+            worker = std::thread(WorkerLoop);
+        }
+        RequestCheck(currentVersion, true);
     }
 
     void Refresh() {
@@ -415,13 +467,30 @@ namespace UpdateChecker {
             return;
         }
 
-        if (configuredCurrentVersion.empty()) {
+        std::string currentVersion;
+        {
+            std::lock_guard<std::mutex> lock(updateMutex);
+            currentVersion = configuredCurrentVersion;
+        }
+        if (currentVersion.empty()) {
             DebugUpdate("刷新被跳过：更新检查尚未初始化");
             return;
         }
 
         Prompt();
-        std::thread(CheckLatestRelease, configuredCurrentVersion, false).detach();
+        RequestCheck(currentVersion, false);
+    }
+
+    void Shutdown() {
+        {
+            std::lock_guard<std::mutex> lock(workerMutex);
+            workerStop = true;
+            workerWake = false;
+            workerCv.notify_all();
+        }
+        if (worker.joinable()) worker.join();
+        checking = false;
+        started = false;
     }
 
     bool IsChecking() {
@@ -538,8 +607,13 @@ namespace UpdateChecker {
     }
 
     void ForceDebugUpdate() {
+        std::string currentVersion;
+        {
+            std::lock_guard<std::mutex> lock(updateMutex);
+            currentVersion = configuredCurrentVersion;
+        }
         ApplyVersionInfo(
-            configuredCurrentVersion.empty() ? "v0.0.0" : configuredCurrentVersion,
+            currentVersion.empty() ? "v0.0.0" : currentVersion,
             "v999.999.999-debug",
             GithubReleasesUrl,
             UpdateSource::GitHub

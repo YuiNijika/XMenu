@@ -11,6 +11,7 @@
  * --------------------------------------------------------------------------------------------
  */
 
+#include <cstring>
 #include <string>
 
 #include "app/Startup.h"
@@ -27,11 +28,14 @@
 
 #include <XBase/Hooks.h>
 #include <XBase/WebBridge.h>
+#include <XBase/WebView.h>
 #include <XBase/Host.h>
 #include <XBase/Input.h>
+#include <XBase/Runtime.h>
 #include <XBase/Targeting.h>
 #include "controllers/Targeting.h"
 #include "controllers/Mods.h"
+#include "plugins/XMenuPluginHost.h"
 
 extern const bool XMENU_DEBUG_MODE = false;
 // 名称版本作者统一来自 package.json，由 ModIdentity::Load 覆盖
@@ -83,6 +87,7 @@ void AdvanceBootstrap() {
         xMenuDrawCallbackId = XBase::Hooks::RegisterDrawCallback([]() {
             XBase::Targeting::Draw();
             Menu::Draw();
+            XMenuPluginHost::RenderPlugins();
         });
         const bool hookReady = static_cast<bool>(xMenuDrawCallbackId) && XBase::Hooks::Init();
         if (hookReady) {
@@ -97,7 +102,16 @@ void AdvanceBootstrap() {
                 } else {
                     Log::Warn(std::string("网页界面不可用，已改回 ImGui：") + reason);
                     MenuState::ReactUiFallbackReason = reason;
-                    AppConfig::SetUiMode("imgui");
+                    // III 只是当前处于独占全屏，用户选的仍是 WebUI；
+                    // 不把回退写进配置，切到无边框重启后会自动恢复网页界面
+                    const bool windowedRequired =
+                        std::strcmp(XBase::Runtime::GetGameKey(), "iii") == 0
+                        && XBase::Hooks::GetWindowMode() == XBase::Hooks::WindowMode::Fullscreen;
+                    if (windowedRequired) {
+                        MenuState::ReactUi = false;
+                    } else {
+                        AppConfig::SetUiMode("imgui");
+                    }
                 }
             }
         }
@@ -123,14 +137,14 @@ void AdvanceBootstrap() {
     Log::Info("分帧初始化完成");
 }
 
-void OnGameInit() {
+void OnGameInit(void*) {
     XBase::Targeting::NotifyGameInit();
     Log::Info("游戏初始化事件触发（轻量阶段）");
     XBaseBridge::NotifyGameInit();
     bootstrapStage = 0;
 }
 
-void OnProcess() {
+void OnProcess(void*) {
     if (bootstrapStage < 0) return;
 
     if (bootstrapStage < 4) {
@@ -145,6 +159,7 @@ void OnProcess() {
     XBaseBridge::Process();
     Controllers::Targeting::UpdateLabels();
     XBase::Targeting::Process();
+    Controllers::Targeting::Process();
     XBase::Hooks::MaintainInputState();
 
     if (!xMenuActive) {
@@ -157,7 +172,9 @@ void OnProcess() {
 
     Controllers::ReactUi::Process();
 
-    if (XBase::Input::WasPressed(AppConfig::GetMenuHotkey())) {
+    // 贴图模式下网页输入框获得焦点时按键要留给页面，不能把菜单热键抢回来
+    if (!XBase::WebView::IsTextInputFocused()
+        && XBase::Input::WasPressed(AppConfig::GetMenuHotkey())) {
         XBase::Hooks::SetMenuVisible(!XBase::Hooks::IsMenuVisible());
     }
 
@@ -166,8 +183,8 @@ void OnProcess() {
 }
 
 bool InitXMenu() {
-    Log::Info("注册 XBase Host 生命周期（帧驱动延迟到首次游戏初始化后）");
-    return XBase::Host::Install({OnGameInit, OnProcess});
+    Log::Info("注册 XBase 共享运行时宿主桥");
+    return XMenuPluginHost::Install(&OnGameInit, &OnProcess);
 }
 
 } // namespace
@@ -199,6 +216,8 @@ extern "C" __declspec(dllexport) void XBasePayloadAttach() {
 extern "C" __declspec(dllexport) void XBasePayloadDetach() {
     Controllers::Mods::Shutdown();
     Controllers::BulletAssist::Shutdown();
+    UpdateChecker::Shutdown();
+    XMenuPluginHost::Shutdown();
     XBase::Host::Shutdown();
     XBaseBridge::Shutdown();
     if (xMenuDrawCallbackId) {

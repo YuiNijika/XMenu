@@ -33,5 +33,8 @@
   "scene.startMission": "Start mission",
   "scene.noMissions": "No mission is currently running.",
   "scene.missionListHint": "Click a list entry to start that mission immediately.",
-  "scene.failMission": "Fail current mission"
+  "scene.failMission": "Fail current mission",
+  "scene.freezeMissionTimer": "Freeze mission timer",
+  "scene.abortMission": "Abort current mission",
+  "scene.passMission": "Force pass mission"
 }

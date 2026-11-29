@@ -1,16 +1,18 @@
 #include "Targeting.h"
 
 #include "utils/I18n.h"
+#include "ui/Menu.h"
 
 #include <XBase/Targeting.h>
 #include <XBase/Runtime.h>
+#include <XBase/Hooks.h>
 
 namespace Controllers::Targeting {
 namespace {
 using XBase::Json::Value;
 using namespace XBase::Targeting;
 
-Value MenuPayload(const Menu& menu) {
+Value MenuPayload(const XBase::Targeting::Menu& menu) {
     Value result;
     for (const Binding& binding : menu) {
         Value item;
@@ -35,7 +37,7 @@ void ReadBinding(const Value& params, Binding& binding) {
     binding.enabled = params["enabled"].AsBool(binding.enabled);
 }
 
-void ReadMenu(const Value& params, Menu& menu) {
+void ReadMenu(const Value& params, XBase::Targeting::Menu& menu) {
     if (!params.IsArray() || params.Size() != SlotCount) return;
     for (std::size_t i = 0; i < SlotCount; ++i) {
         ReadBinding(params[i], menu[i]);
@@ -80,6 +82,54 @@ Value ActionsPayload() {
     return result;
 }
 
+Value AppearancePayload() {
+    const AppearanceSnapshot snapshot = GetAppearance();
+    Value result;
+    result.Set("requestId", Value(static_cast<double>(snapshot.requestId)));
+    result.Set("revision", Value(static_cast<double>(snapshot.revision)));
+    result.Set("modelId", Value(static_cast<int>(snapshot.target.modelId)));
+    result.Set("colorChannels", Value(snapshot.colorChannels));
+    result.Set("paintjob", Value(snapshot.paintjob));
+    result.Set("result", Value(static_cast<int>(snapshot.result)));
+    Value colors;
+    for (int color : snapshot.colors) colors.Push(Value(color));
+    result.Set("colors", colors);
+    Value upgrades;
+    for (int model : snapshot.upgrades) {
+        if (model >= 1000) upgrades.Push(Value(model));
+    }
+    result.Set("upgrades", upgrades);
+    return result;
+}
+
+Value ApplyAppearance(const Value& params) {
+    Binding binding;
+    ReadBinding(params["binding"], binding);
+    const double request = params["requestId"].AsNumber();
+    Value result;
+    const bool valid = request >= 1 && request <= 4294967295.0;
+    result.Set("ok", Value(valid && XBase::Targeting::ApplyAppearance(
+        static_cast<std::uint32_t>(request), binding)));
+    return result;
+}
+
+void Process() {
+    static std::uint32_t opened = 0;
+    const auto snapshot = GetAppearance();
+    if (snapshot.requestId == 0) {
+        opened = 0;
+        return;
+    }
+    if (snapshot.requestId != opened) {
+        opened = snapshot.requestId;
+        ::Menu::PushPage(::Menu::Page::Targeting);
+        XBase::Hooks::SetMenuVisible(true);
+    } else if (!XBase::Hooks::IsMenuVisible()) {
+        CloseAppearance(opened);
+        opened = 0;
+    }
+}
+
 void ApplyConfig(const Value& params) {
     Config config = GetConfig();
     if (params["reset"].AsBool()) {
@@ -100,7 +150,7 @@ void ApplyConfig(const Value& params) {
         const int slot = params["slot"].AsInt(-1);
         const std::string kind = params["kind"].AsString();
         if (slot >= 0 && slot < static_cast<int>(SlotCount) && (kind == "ped" || kind == "vehicle")) {
-            Menu& menu = kind == "ped" ? config.pedMenu : config.vehicleMenu;
+            XBase::Targeting::Menu& menu = kind == "ped" ? config.pedMenu : config.vehicleMenu;
             ReadBinding(params["binding"], menu[static_cast<std::size_t>(slot)]);
         }
     }

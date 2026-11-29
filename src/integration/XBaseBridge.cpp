@@ -10,7 +10,7 @@ bool IsWorldReady() {
 }
 
 void Init() {
-    XBase::Core::Init(XBase::Core::AllDomains);
+    XBase::Core::Init(GameplayDomains);
 }
 
 void Process() {

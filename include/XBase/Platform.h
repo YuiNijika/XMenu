@@ -52,6 +52,11 @@ std::string ModDirectory(const char* modName);
 std::string ModConfigPath(const char* modName);
 std::string ModLogPath(const char* modName);
 
+// XPlugins 根目录与单个插件目录。只做路径拼接，不创建目录，
+// 以便只读查询不会在磁盘上留下副作用。
+std::string PluginsDirectory();
+std::string PluginDirectory(const char* pluginId);
+
 bool EnsureDirectory(const std::string& path);
 bool DirectoryExists(const std::string& path);
 bool FileExists(const std::string& path);

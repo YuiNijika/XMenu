@@ -65,6 +65,7 @@ const Value& FindById(const Value& list, const char* id) {
 
 bool* BoolState(const std::string& name) {
     static const std::unordered_map<std::string, bool*> map = {
+        {"SceneMissionTimerFrozen", &MenuState::SceneMissionTimerFrozen},
         {"VehicleNoDamage", &MenuState::VehicleNoDamage},
         {"VehicleAutoUnflip", &MenuState::VehicleAutoUnflip},
         {"VehicleHeavy", &MenuState::VehicleHeavy},
@@ -168,6 +169,9 @@ bool* BoolState(const std::string& name) {
         {"VisualNightVision", &MenuState::VisualNightVision},
         {"VisualInfrared", &MenuState::VisualInfrared},
         {"VisualFilter", &MenuState::VisualFilter},
+        {"BounceVehicles", &MenuState::BounceVehicles},
+        {"BounceOtherVehicles", &MenuState::BounceOtherVehicles},
+        {"BouncePeople", &MenuState::BouncePeople},
         {"QuickTeleport", &MenuState::QuickTeleport},
         {"SpawnUnderwater", &MenuState::SpawnUnderwater},
         {"TeleportMarker", &MenuState::TeleportMarker},
@@ -208,6 +212,8 @@ float* FloatState(const std::string& name) {
         {"WeaponBulletLockRange", &MenuState::WeaponBulletLockRange},
         {"TeleportForwardDistance", &MenuState::TeleportForwardDistance},
         {"WebViewZoom", &MenuState::WebViewZoom},
+        {"BounceBpm", &MenuState::BounceBpm},
+        {"BounceAmplitude", &MenuState::BounceAmplitude},
     };
     const auto found = map.find(name);
     return found == map.end() ? nullptr : found->second;
@@ -287,7 +293,12 @@ bool CapabilityUsable(const std::string& name) {
         {"VisualHudRadar", XBase::FeatureCapability::VisualHudRadar},
         {"VisualFilter", XBase::FeatureCapability::VisualFilter},
         {"VisualRadarOptions", XBase::FeatureCapability::VisualRadarOptions},
+        {"BounceVehicles", XBase::FeatureCapability::BounceVehicles},
+        {"BouncePeople", XBase::FeatureCapability::BouncePeople},
         {"SceneAnimation", XBase::FeatureCapability::SceneAnimation},
+        {"SceneMission", XBase::FeatureCapability::SceneMission},
+        {"SceneMissionTimer", XBase::FeatureCapability::SceneMissionTimer},
+        {"SceneMissionPass", XBase::FeatureCapability::SceneMissionPass},
     };
     const auto found = map.find(name);
     if (found == map.end()) return true;
@@ -379,6 +390,8 @@ void RunChange(const std::string& name) {
         XBase::Visual::DisplayHud(MenuState::VisualHud);
     } else if (name == "Visual.DisplayRadar") {
         XBase::Visual::DisplayRadar(MenuState::VisualRadar);
+    } else if (name == "Bounce.Sync") {
+        AppConfig::Save();
     } else if (name == "Weapon.ResetStats") {
         // 属性改写改完必须重刷一次武器数据，否则这一帧的改动不会生效
         Controllers::Weapon::ResetStats();
@@ -438,6 +451,10 @@ void RunAction(const std::string& id) {
         Controllers::Scene::SetFightingStyle(MenuState::SceneFightStyle);
     } else if (id == "scene.applyWalkStyle") {
         Controllers::Scene::SetWalkingStyle(MenuState::SceneWalkStyle);
+    } else if (id == "scene.abortMission") {
+        Controllers::Scene::AbortMission();
+    } else if (id == "scene.passMission") {
+        Controllers::Scene::PassMission();
     }
 }
 
@@ -806,7 +823,8 @@ Value SchemaPayload() {
         "BulletAssistThroughWalls", "BulletAssistHardLock", "BulletAssistPedBounds",
         "BulletAssistPedCollision", "BulletAssistPedSkeleton", "BulletAssistVehicleBounds",
         "BulletAssistVehicleCollision", "VisualHudRadar", "VisualFilter", "VisualRadarOptions",
-        "SceneAnimation", "WebView",
+        "BounceVehicles", "BouncePeople", "SceneAnimation",
+        "SceneMission", "SceneMissionTimer", "SceneMissionPass", "WebView",
     };
 
     Value capabilities;

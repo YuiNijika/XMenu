@@ -68,6 +68,7 @@
         HWND moduleIII = nullptr;
         HWND moduleVC = nullptr;
         HWND moduleSA = nullptr;
+        HWND moduleVI = nullptr;
         HWND rootDependencies = nullptr;
         HWND downloadSource = nullptr;
 
@@ -141,6 +142,7 @@
     constexpr int ControlStepPath = 1101;
     constexpr int ControlStepComponents = 1102;
     constexpr int ControlStepInstall = 1103;
+    constexpr int ControlModuleVI = 1014;
 
     constexpr UINT MsgStatus = WM_APP + 1;
     constexpr UINT MsgProgress = WM_APP + 2;
@@ -454,6 +456,7 @@
             { gUi.moduleIII, isComponents },
             { gUi.moduleVC, isComponents },
             { gUi.moduleSA, isComponents },
+            { gUi.moduleVI, isComponents },
             { gUi.rootDependencies, isComponents },
             { gUi.downloadSource, isComponents },
             { gUi.summaryEdit, isInstall },
@@ -855,6 +858,16 @@
         gUi.marquee = false;
     }
 
+    void UpdateComponentAvailability() {
+        const bool busy = gUi.busy.load(std::memory_order_acquire);
+        const bool isVI = gUi.gameType == GameType::GTAVI;
+        EnableWindow(gUi.moduleIII, !busy && !isVI);
+        EnableWindow(gUi.moduleVC, !busy && !isVI);
+        EnableWindow(gUi.moduleSA, !busy && !isVI);
+        EnableWindow(gUi.moduleVI, !busy && isVI);
+        EnableWindow(gUi.rootDependencies, !busy && !isVI);
+    }
+
     void SetBusyUi(bool busy) {        gUi.busy = busy;
         const BOOL enable = busy ? FALSE : TRUE;
         EnableWindow(gUi.refreshButton, enable);
@@ -868,6 +881,7 @@
         EnableWindow(gUi.moduleIII, enable);
         EnableWindow(gUi.moduleVC, enable);
         EnableWindow(gUi.moduleSA, enable);
+        EnableWindow(gUi.moduleVI, enable);
         EnableWindow(gUi.rootDependencies, enable);
         for (HWND stepButton : gUi.stepButtons) {
             EnableWindow(stepButton, enable);
@@ -886,6 +900,7 @@
             ShowControl(gUi.cancelButton, FALSE);
             SetControlText(gUi.installButton, L"开始安装");
         }
+        UpdateComponentAvailability();
     }
 
     InstallOptions ReadOptionsFromUi() {
@@ -893,12 +908,14 @@
         options.installXMenuIII = IsCheckboxChecked(gUi.moduleIII);
         options.installXMenuVC = IsCheckboxChecked(gUi.moduleVC);
         options.installXMenuSA = IsCheckboxChecked(gUi.moduleSA);
+        options.installXMenuVI = IsCheckboxChecked(gUi.moduleVI);
         options.installRootDependencies = IsCheckboxChecked(gUi.rootDependencies);
         return options;
     }
 
     bool HasSelectedGameModule(const InstallOptions& options) {
-        return options.installXMenuIII || options.installXMenuVC || options.installXMenuSA;
+        return options.installXMenuIII || options.installXMenuVC
+            || options.installXMenuSA || options.installXMenuVI;
     }
 
     int SelectedDownloadSourceIndex() {
@@ -996,7 +1013,7 @@
         };
         const wchar_t* subtitles[] = {
             L"优先 GTAMODX 检测 data.version，失败时回退 GitHub Releases",
-            L"选择 GTA III / VC / SA 游戏根目录，自动识别版本",
+            L"选择 GTA III / VC / SA / VI 游戏根目录，自动识别版本并下钻子目录",
             L"按需勾选游戏模块与根目录依赖，可切换下载代理",
             L"核对摘要后一键下载、解压并写入游戏目录"
         };
@@ -1043,7 +1060,7 @@
                 return false;
             }
             if (gUi.gameType == GameType::Unknown) {
-                MessageBoxW(gUi.window, L"未能识别为 GTA III / VC / SA 目录，请重新选择。", InstallerTitle, MB_ICONWARNING);
+                MessageBoxW(gUi.window, L"未能识别为 GTA III / VC / SA / VI 目录，请重新选择。", InstallerTitle, MB_ICONWARNING);
                 return false;
             }
             return true;
@@ -1077,23 +1094,26 @@
     }
 
     void ApplySelectedGameRoot(const std::string& gameRoot) {
-        gUi.gameRoot = gameRoot;
-        gUi.gameType = DetectGameType(gameRoot);
+        const std::string resolved = ResolveGameRoot(gameRoot);
+        gUi.gameRoot = resolved.empty() ? gameRoot : resolved;
+        gUi.gameType = DetectGameType(gUi.gameRoot);
 
-        SetControlText(gUi.pathEdit, WideFromAnsi(gameRoot));
+        SetControlText(gUi.pathEdit, WideFromAnsi(gUi.gameRoot));
         SetControlText(gUi.gameTypeText, std::wstring(L"检测到游戏：") + GameTypeName(gUi.gameType));
 
-        const std::string installedVersion = ReadInstalledVersion(gameRoot);
+        const std::string installedVersion = ReadInstalledVersion(gUi.gameRoot);
         SetControlText(gUi.localVersionText, L"本地版本：" + WideFromUtf8(installedVersion.empty() ? "未安装" : installedVersion));
 
         const InstallOptions defaults = DefaultInstallOptionsForGame(gUi.gameType);
         SetCheckbox(gUi.moduleIII, defaults.installXMenuIII);
         SetCheckbox(gUi.moduleVC, defaults.installXMenuVC);
         SetCheckbox(gUi.moduleSA, defaults.installXMenuSA);
-        SetCheckbox(gUi.rootDependencies, true);
+        SetCheckbox(gUi.moduleVI, defaults.installXMenuVI);
+        SetCheckbox(gUi.rootDependencies, defaults.installRootDependencies);
+        UpdateComponentAvailability();
         SetProgressValue(0);
         SetStatus(L"状态：已选择游戏目录");
-        AppendUiLog(L"已选择游戏目录：" + WideFromAnsi(gameRoot) + L" → " + GameTypeName(gUi.gameType));
+        AppendUiLog(L"已选择游戏目录：" + WideFromAnsi(gUi.gameRoot) + L" → " + GameTypeName(gUi.gameType));
     }
 
     int AskInstallerDialog(const wchar_t* title, const wchar_t* text, unsigned int flags) {
@@ -1258,7 +1278,7 @@
         const std::string zipPath = TempPathFor(zipName);
 
         if (!installedVersion.empty()) {
-            const int versionOrder = CompareInstallerVersion(installedVersion, requestedVersion);
+            const int versionOrder = CompareInstallerVersionWithChannel(installedVersion, requestedVersion);
             const bool localIsNewer = versionOrder > 0;
             const bool alphaToRc = IsAlphaToRcTransition(installedVersion, requestedVersion);
             if (localIsNewer || alphaToRc) {
@@ -1294,6 +1314,9 @@
         confirm += L"Release 包：" + WideFromUtf8(release.assetName) + L"\n";
         confirm += L"下载源：" + WideFromUtf8(downloadSourceName) + L"\n";
         confirm += L"安装前将自动校验现有文件完整性。\n\n";
+        if (options.installXMenuVI) {
+            confirm += L"GTA VI 文件优先使用 Release 包，缺失时读取安装器同目录。\n\n";
+        }
         confirm += L"选择的组件：\n" + WideFromUtf8(BuildSelectedComponentSummary(options)) + L"\n继续安装？";
         if (MessageBoxW(gUi.window, confirm.c_str(), InstallerTitle, MB_ICONQUESTION | MB_YESNO | MB_DEFBUTTON1) != IDYES) {
             AppendUiLog(L"用户取消安装。");
@@ -1371,7 +1394,7 @@
                 return;
             }
 
-            const PackageValidation package = ValidateReleasePackage(extractDir);
+            const PackageValidation package = ValidateReleasePackage(extractDir, options);
             PostLog(L"发布包校验：" + WideFromUtf8(package.report));
             AppendInstallLog(attachedRoot, "Package validation: " + package.report);
             if (!package.ok) {
@@ -1393,7 +1416,7 @@
             PostProgress(-1);
             PostStatus(L"状态：写入游戏目录...");
             PostLog(L"开始写入游戏目录...");
-            if (!InstallRelease(extractDir, attachedRoot, installVersion, options)) {
+            if (!InstallRelease(extractDir, attachedRoot, installVersion, gUi.gameType, options)) {
                 result->error = L"安装失败，请查看 plugins\\XMenu\\install.log。";
                 AppendInstallLog(attachedRoot, "ERROR install failed");
                 PostInstallDone(result);
@@ -1526,8 +1549,9 @@
         gUi.moduleIII = CreateCheckbox(window, L"安装 GTA III 模块（XMenuIII.asi）", ControlModuleIII, ContentLeft, 110, 360, 26);
         gUi.moduleVC = CreateCheckbox(window, L"安装 GTA Vice City 模块（XMenuVC.asi）", ControlModuleVC, ContentLeft, 146, 380, 26);
         gUi.moduleSA = CreateCheckbox(window, L"安装 GTA San Andreas 模块（XMenuSA.asi）", ControlModuleSA, ContentLeft, 182, 400, 26);
-        gUi.rootDependencies = CreateCheckbox(window, L"安装 Ultimate ASI Loader / D3D8to9 到游戏根目录", ControlRootDependencies, ContentLeft, 230, 420, 26);
-        gUi.downloadSource = CreateDownloadSourceCombo(window, ContentLeft, 306, 360, 200);
+        gUi.moduleVI = CreateCheckbox(window, L"安装 GTA VI 模块（XMenuVI.dll + 外置加载器）", ControlModuleVI, ContentLeft, 218, 430, 26);
+        gUi.rootDependencies = CreateCheckbox(window, L"安装 Ultimate ASI Loader / D3D8to9 到游戏根目录", ControlRootDependencies, ContentLeft, 266, 420, 26);
+        gUi.downloadSource = CreateDownloadSourceCombo(window, ContentLeft, 342, 360, 200);
 
         // --- 安装页 ---
         gUi.summaryEdit = CreateMultilineReadonlyEdit(window, L"", ContentLeft, 96, 570, 200, gUi.normalFont);
@@ -1643,8 +1667,9 @@
         MoveControl(gUi.moduleIII, contentLeft, bodyTop, contentWidth, Scale(26));
         MoveControl(gUi.moduleVC, contentLeft, bodyTop + Scale(32), contentWidth, Scale(26));
         MoveControl(gUi.moduleSA, contentLeft, bodyTop + Scale(64), contentWidth, Scale(26));
-        MoveControl(gUi.rootDependencies, contentLeft, bodyTop + Scale(104), contentWidth, Scale(26));
-        MoveControl(gUi.downloadSource, contentLeft, bodyTop + Scale(164), Scale(280), Scale(200));
+        MoveControl(gUi.moduleVI, contentLeft, bodyTop + Scale(96), contentWidth, Scale(26));
+        MoveControl(gUi.rootDependencies, contentLeft, bodyTop + Scale(136), contentWidth, Scale(26));
+        MoveControl(gUi.downloadSource, contentLeft, bodyTop + Scale(196), Scale(280), Scale(200));
 
         // 安装页
         MoveControl(gUi.summaryEdit, contentLeft, bodyTop, contentWidth, Scale(132));
@@ -1849,6 +1874,7 @@
             case ControlModuleIII:
             case ControlModuleVC:
             case ControlModuleSA:
+            case ControlModuleVI:
             case ControlRootDependencies: {
                 // 自绘勾选框不再自动切换状态，点击时手动翻转
                 HWND control = reinterpret_cast<HWND>(lParam);
@@ -1871,7 +1897,8 @@
                 return TRUE;
             }
             if (item->CtlID == ControlModuleIII || item->CtlID == ControlModuleVC
-                || item->CtlID == ControlModuleSA || item->CtlID == ControlRootDependencies) {
+                || item->CtlID == ControlModuleSA || item->CtlID == ControlModuleVI
+                || item->CtlID == ControlRootDependencies) {
                 DrawCheckboxControl(*item);
                 return TRUE;
             }
@@ -1919,7 +1946,9 @@
 
         case WM_CTLCOLORBTN: {
             const HWND control = reinterpret_cast<HWND>(lParam);
-            if (control == gUi.moduleIII || control == gUi.moduleVC || control == gUi.moduleSA || control == gUi.rootDependencies) {
+            if (control == gUi.moduleIII || control == gUi.moduleVC
+                || control == gUi.moduleSA || control == gUi.moduleVI
+                || control == gUi.rootDependencies) {
                 SetBkMode(reinterpret_cast<HDC>(wParam), TRANSPARENT);
                 return reinterpret_cast<LRESULT>(gUi.windowBrush);
             }

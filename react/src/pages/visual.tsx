@@ -80,6 +80,13 @@ export function VisualPage({ report }: PageProps) {
               pageId="visualMain"
               sectionId="radarOptions"
             />
+            <SchemaSection
+              payload={schema}
+              report={report}
+              tabId="visual"
+              pageId="visualMain"
+              sectionId="bounce"
+            />
             <SchemaSection payload={schema} report={report} tabId="visual" pageId="visualMain" sectionId="filter" />
           </CardContent>
         </Card>

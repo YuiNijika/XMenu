@@ -1,11 +1,11 @@
 <div align="center">
 
-# XMenu for GTA III / Vice City / San Andreas
+# XMenu for GTA III / Vice City / San Andreas / VI
 
-一个简单但功能比较全面的 GTA 三部曲 ASI 菜单。  
+一个简单但功能比较全面的 GTA 菜单，覆盖三部曲与 GTA VI。  
 By **鼠子(YuiNijika)**
 
-A simple yet feature-rich ASI menu for GTA III, GTA Vice City, and GTA San Andreas.
+A simple yet feature-rich menu for GTA III, GTA Vice City, GTA San Andreas, and GTA VI.
 
 [![GitHub](https://img.shields.io/badge/GitHub-XMenu-181717?style=for-the-badge&logo=github)](https://github.com/YuiNijika/XMenu)
 [![GTAMODX](https://img.shields.io/badge/GTAMODX-XMenu-2ea44f?style=for-the-badge)](https://gtamodx.com/mods/xmenu)
@@ -25,8 +25,8 @@ A simple yet feature-rich ASI menu for GTA III, GTA Vice City, and GTA San Andre
 
 ## About
 
-XMenu is a simple yet feature-rich ASI menu for GTA III, GTA Vice City, and GTA San Andreas.  
-It is designed to be easy to install, easy to use, and consistent across all three games.
+XMenu is a simple yet feature-rich menu for GTA III, GTA Vice City, GTA San Andreas, and GTA VI.  
+It is designed to be easy to install and easy to use. The three classic titles share one ASI menu; GTA VI uses a separate x64 build documented below.
 
 You can install manually or use the bundled installer.  
 Version string is `XMENU_VERSION` in source. In-game and installer update checks are available.
@@ -63,6 +63,10 @@ Author: **鼠子(YuiNijika)**
 - **List mode**: list navigation with keyboard, wheel, and mouse; popup numeric entry; collapsible groups
 - Shared theme palette in settings
 
+> GTA III's exclusive fullscreen swap chain covers HWND overlays, so the WebUI is available only in
+> windowed or borderless mode. III defaults to borderless + ImGui; switch to WebUI and restart the game.
+> In exclusive fullscreen it falls back to ImGui automatically.
+
 ### San Andreas
 
 Neon, freecam, top-down camera, random cheats, and many scene tools are SA-oriented. III / VC expose what each build implements.
@@ -92,6 +96,34 @@ Neon, freecam, top-down camera, random cheats, and many scene tools are SA-orien
 | GTA III | D3D8to9 + D3D9 | D3D8to9 required |
 | GTA Vice City | D3D8to9 + D3D9 | D3D8to9 required |
 | GTA San Andreas | D3D9 | Native D3D9 |
+| GTA VI | D3D11 (separate menu window) | x64 external injection; ASI Loader is not used |
+
+### GTA VI
+
+The GTA VI menu lives in `vi`. Its outputs are `XMenuVI.dll` and `XMenuVILoader.exe`. The menu uses a separate Win32 + D3D11 + ImGui window and does not replace the game renderer. Runtime access is provided by XBase's `XBase::VI` backend.
+
+| File | Purpose |
+| --- | --- |
+| `XMenuVI.dll` | Injected menu module |
+| `XMenuVILoader.exe` | Window picker, injector, show and eject helper |
+| `XMenuVITests.exe` | Config, translation and IPC tests |
+| `XMenuVITestHost.exe` | Injection smoke-test host |
+
+Build order:
+
+```bat
+cd /d F:\GTA\DEV\XBase
+BuildVI.bat Release --no-pause
+
+cd /d F:\GTA\DEV\XMenu
+BuildVI.bat Release --no-pause
+```
+
+Run `XMenuVILoader.exe`, choose the game window and inject. Press `Insert` in game to open the menu and `Esc` to close it. Use `XMenuVILoader.exe --show <PID>` to show an existing instance or `--eject <PID>` to unload it.
+
+Configuration is stored at `<game>\XBase\Mods\XMenu\vi.config.json`; logs are written to `<game>\XBase\Mods\XMenu\debug.log`. The verified build is `Scarlett 1.0.2.1`; unknown builds stay diagnostic-only by default.
+
+See [vi/README_zh.md](./vi/README_zh.md) for the full Chinese guide.
 
 ## Requirements
 

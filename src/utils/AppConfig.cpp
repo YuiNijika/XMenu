@@ -27,7 +27,22 @@ namespace {
 
 // Windows 10 及以上系统自带 WebView2 运行时的概率更高，默认走网页界面
 const char* DefaultUiMode() {
+#if defined(GTA3)
+    // III 的 WebView2 只在窗口化/无边框下可见，默认先给稳定的 ImGui 界面，
+    // 玩家可在设置里切换到 WebUI（需要重启）。
+    return "imgui";
+#else
     return XBase::Platform::IsWindows10OrNewer() ? "react" : "imgui";
+#endif
+}
+
+// III 的独占全屏会盖住 HWND 叠层，默认使用无边框，保证网页界面开箱可见
+int DefaultWindowMode() {
+#if defined(GTA3)
+    return 2;
+#else
+    return 0;
+#endif
 }
     constexpr const char* DefaultMenuKey = "M";
 
@@ -462,8 +477,36 @@ const char* DefaultUiMode() {
         MenuState::WindowMode = static_cast<int>(JsonLoader::GetNumber(menu, "windowMode", MenuState::WindowMode));
         MenuState::ReactUi = JsonLoader::GetString(menu, "ui", DefaultUiMode()) == "react";
         if (MenuState::WindowMode < 0 || MenuState::WindowMode > 2) {
-            MenuState::WindowMode = 0;
+            MenuState::WindowMode = DefaultWindowMode();
         }
+    }
+
+    void LoadBounceConfig(const JsonLoader::JsonValue& root) {
+        const JsonLoader::JsonValue& bounce = ObjectOrNull(root, "bounce");
+        if (bounce.type != JsonLoader::JsonValue::OBJECT) {
+            return;
+        }
+
+        MenuState::BounceVehicles = JsonLoader::GetBool(bounce, "vehicles", MenuState::BounceVehicles);
+        MenuState::BounceOtherVehicles = JsonLoader::GetBool(bounce, "otherVehicles", MenuState::BounceOtherVehicles);
+        MenuState::BouncePeople = JsonLoader::GetBool(bounce, "people", MenuState::BouncePeople);
+        MenuState::BounceBpm = static_cast<float>(JsonLoader::GetNumber(bounce, "bpm", MenuState::BounceBpm));
+        MenuState::BounceBpm = std::clamp(MenuState::BounceBpm, 20.0f, 300.0f);
+        MenuState::BounceAmplitude = static_cast<float>(JsonLoader::GetNumber(bounce, "amplitude", MenuState::BounceAmplitude));
+        MenuState::BounceAmplitude = std::clamp(MenuState::BounceAmplitude, 0.0f, 0.75f);
+        MenuState::BounceEasing = static_cast<int>(JsonLoader::GetNumber(bounce, "easing", MenuState::BounceEasing));
+        MenuState::BounceEasing = std::clamp(MenuState::BounceEasing, 0, 3);
+    }
+
+    void WriteBounceConfig(std::ostream& file, const std::string& indent, bool trailingComma) {
+        file << indent << "\"bounce\": {\n";
+        file << indent << "  \"vehicles\": " << (MenuState::BounceVehicles ? "true" : "false") << ",\n";
+        file << indent << "  \"otherVehicles\": " << (MenuState::BounceOtherVehicles ? "true" : "false") << ",\n";
+        file << indent << "  \"people\": " << (MenuState::BouncePeople ? "true" : "false") << ",\n";
+        file << indent << "  \"bpm\": " << MenuState::BounceBpm << ",\n";
+        file << indent << "  \"amplitude\": " << MenuState::BounceAmplitude << ",\n";
+        file << indent << "  \"easing\": " << MenuState::BounceEasing << "\n";
+        file << indent << "}" << (trailingComma ? "," : "") << "\n";
     }
 
     struct DefaultActionHotkey {
@@ -983,6 +1026,7 @@ const char* DefaultUiMode() {
         LoadWeaponConfig(gameConfig);
         LoadWorldConfig(gameConfig);
         LoadGuiConfig(gameConfig);
+        LoadBounceConfig(gameConfig);
         const JsonLoader::JsonValue& targeting = ObjectOrNull(gameConfig, "targeting");
         if (targeting.type == JsonLoader::JsonValue::OBJECT) {
             std::ostringstream serialized;
@@ -1057,6 +1101,7 @@ const char* DefaultUiMode() {
                 WriteTeleportConfig(file, "      ", true);
                 WriteWeaponConfig(file, "      ", true);
                 WriteWorldConfig(file, "      ", true);
+                WriteBounceConfig(file, "      ", true);
                 file << "      \"targeting\": " << Controllers::Targeting::ConfigPayload().Serialize(false) << ",\n";
                 WriteActionHotkeys(file, "      ", true);
                 WritePersistentState(file, "      ", true);
@@ -1117,6 +1162,8 @@ namespace AppConfig {
         customLocations.clear();
         ResetActionHotkeysToDefaults();
         ResetPersistentStateToDefaults();
+        MenuState::WindowMode = DefaultWindowMode();
+        MenuState::ReactUi = std::string(DefaultUiMode()) == "react";
         ApplyMenuKey(DefaultMenuKey);
         fallbackLanguageCode = "zh";
         I18n::SetFallbackLanguage(fallbackLanguageCode);
@@ -1471,15 +1518,15 @@ namespace AppConfig {
     int PeekStoredWindowMode() {
         const JsonLoader::JsonValue root = JsonLoader::LoadFromFile(ReadConfigPath());
         if (root.type != JsonLoader::JsonValue::OBJECT) {
-            return 0;
+            return DefaultWindowMode();
         }
         const JsonLoader::JsonValue& gameConfig = CurrentGameConfigOrLegacyRoot(root);
         const JsonLoader::JsonValue& menu = ObjectOrNull(gameConfig, "menu");
         if (menu.type != JsonLoader::JsonValue::OBJECT) {
-            return 0;
+            return DefaultWindowMode();
         }
-        const int value = static_cast<int>(JsonLoader::GetNumber(menu, "windowMode", 0.0));
-        return (value >= 0 && value <= 2) ? value : 0;
+        const int value = static_cast<int>(JsonLoader::GetNumber(menu, "windowMode", DefaultWindowMode()));
+        return (value >= 0 && value <= 2) ? value : DefaultWindowMode();
     }
 
     std::string GetUiMode() {

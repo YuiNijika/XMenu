@@ -18,6 +18,18 @@
   "visual.hideVehicleNames": "Hide vehicle names",
   "visual.nightVision": "Night vision",
   "visual.infrared": "Infrared",
+  "visual.sectionBounce": "Music bounce",
+  "visual.bounceHint": "Squash and stretch vehicles and peds on the beat. Rendering only; physics, collision, and handling stay unchanged.",
+  "visual.bounceVehicles": "Vehicle bounce",
+  "visual.bounceOtherVehicles": "Other vehicles",
+  "visual.bouncePeople": "Ped bounce",
+  "visual.bounceBpm": "Beat BPM",
+  "visual.bounceAmplitude": "Bounce amplitude",
+  "visual.bounceEasing": "Easing",
+  "visual.easingLinear": "Linear",
+  "visual.easingSine": "Sine",
+  "visual.easingQuadratic": "Quadratic",
+  "visual.easingBounce": "Bounce",
   "visual.sectionDisplay": "Display",
   "visual.sectionRadarOptions": "Radar options"
 }

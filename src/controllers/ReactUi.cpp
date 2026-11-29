@@ -23,6 +23,7 @@
 #include <XBase/Log.h>
 #include <XBase/Platform.h>
 #include <XBase/Player.h>
+#include <XBase/Runtime.h>
 #include <XBase/UI.h>
 #include <XBase/Version.h>
 #include <XBase/Visual.h>
@@ -35,6 +36,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdlib>
+#include <cstring>
 #include <string>
 
 namespace {
@@ -311,6 +313,21 @@ void Install() {
         [](const std::string& value) {
             const int parsed = std::atoi(value.c_str());
             MenuState::WeaponBulletAimPart = std::min(std::max(parsed, 0), 3);
+        });
+
+    UiSchema::RegisterSelectSource("bounceEasing",
+        [] {
+            std::vector<UiSchema::SelectOption> options;
+            options.push_back({"0", "visual.easingLinear", true});
+            options.push_back({"1", "visual.easingSine", true});
+            options.push_back({"2", "visual.easingQuadratic", true});
+            options.push_back({"3", "visual.easingBounce", true});
+            return options;
+        },
+        [] { return std::to_string(MenuState::BounceEasing); },
+        [](const std::string& value) {
+            MenuState::BounceEasing = std::min(std::max(std::atoi(value.c_str()), 0), 3);
+            AppConfig::Save();
         });
 
     // 一个方法带多个布尔参数时按参数名落到各自的 MenuState 字段
@@ -609,6 +626,29 @@ void Install() {
         return result;
     });
 
+    // 网页端的任务编辑入口：开始/中止/强制通过/冻结计时器，返回最新任务状态
+    XBase::WebBridge::RegisterMethod("scene.missions", [](const XBase::Json::Value& params) {
+        const std::string action = params["action"].AsString();
+        XBase::Json::Value result;
+        if (action == "start") {
+            const int missionId = params["missionId"].AsInt(MenuState::SceneMissionIndex);
+            result.Set("ok", XBase::Json::Value(Controllers::Scene::StartMission(missionId)));
+        } else if (action == "abort") {
+            Controllers::Scene::AbortMission();
+            result.Set("ok", XBase::Json::Value(true));
+        } else if (action == "pass") {
+            result.Set("ok", XBase::Json::Value(Controllers::Scene::PassMission()));
+        } else if (action == "freezeTimer") {
+            MenuState::SceneMissionTimerFrozen = params["enabled"].AsBool(true);
+            result.Set("ok", XBase::Json::Value(true));
+        } else {
+            result.Set("ok", XBase::Json::Value(false));
+        }
+        result.Set("status", XBase::Json::Value(Controllers::Scene::GetMissionStatus()));
+        result.Set("timerFrozen", XBase::Json::Value(MenuState::SceneMissionTimerFrozen));
+        return result;
+    });
+
     XBase::WebBridge::RegisterMethod("targeting.config", [](const XBase::Json::Value& params) {
         Controllers::Targeting::ApplyConfig(params);
         AppConfig::Save();
@@ -617,6 +657,20 @@ void Install() {
 
     XBase::WebBridge::RegisterMethod("targeting.actions", [](const XBase::Json::Value&) {
         return Controllers::Targeting::ActionsPayload();
+    });
+
+    XBase::WebBridge::RegisterMethod("targeting.appearance", [](const XBase::Json::Value&) {
+        return Controllers::Targeting::AppearancePayload();
+    });
+    XBase::WebBridge::RegisterMethod("targeting.appearance.apply", [](const XBase::Json::Value& params) {
+        return Controllers::Targeting::ApplyAppearance(params);
+    });
+    XBase::WebBridge::RegisterMethod("targeting.appearance.close", [](const XBase::Json::Value& params) {
+        const double request = params["requestId"].AsNumber();
+        if (request >= 1 && request <= 4294967295.0) {
+            XBase::Targeting::CloseAppearance(static_cast<std::uint32_t>(request));
+        }
+        return Controllers::Targeting::AppearancePayload();
     });
 
     XBase::WebBridge::RegisterMethod("targeting.snapshot", [](const XBase::Json::Value&) {
@@ -920,6 +974,11 @@ bool IsAvailable(std::string& reason) {
         reason = I18n::T("react.fallback.osUnsupported");
         return false;
     }
+    if (std::strcmp(XBase::Runtime::GetGameKey(), "iii") == 0
+        && XBase::Hooks::GetWindowMode() == XBase::Hooks::WindowMode::Fullscreen) {
+        reason = I18n::T("react.fallback.windowedRequired");
+        return false;
+    }
     if (!XBaseBridge::HasCapability(XBase::Capability::WebView)) {
         reason = I18n::T("react.fallback.webviewUnsupported");
         return false;
@@ -949,6 +1008,11 @@ bool Enable(bool enable) {
         return true;
     }
 
+    if (std::strcmp(XBase::Runtime::GetGameKey(), "iii") == 0
+        && XBase::Hooks::GetWindowMode() == XBase::Hooks::WindowMode::Fullscreen) {
+        ReportFallback(I18n::T("react.fallback.windowedRequired"));
+        return false;
+    }
     if (!XBaseBridge::HasCapability(XBase::Capability::WebView)) {
         ReportFallback(I18n::T("react.fallback.webviewUnsupported"));
         return false;
@@ -981,13 +1045,25 @@ void StartPendingEnable() {
     }
     s_enablePending = false;
 
+    if (!XBase::WebView::IsRuntimeAvailable(s_webViewId)) {
+        LeaveReactUi(I18n::T("react.fallback.runtimeMissing"));
+        return;
+    }
     XBase::WebBridge::Install(s_webViewId);
-    XBase::WebView::Init(s_webViewId);
-    XBase::WebView::MapFolder(s_webViewId, PanelHost, XBase::Platform::ModDirectory("XMenu"));
+    if (!XBase::WebView::Init(s_webViewId)) {
+        LeaveReactUi(I18n::T("react.fallback.runtimeMissing"));
+        return;
+    }
+    const bool mapped =
+        XBase::WebView::MapFolder(s_webViewId, PanelHost, XBase::Platform::ModDirectory("XMenu"));
     XBase::WebView::SetBounds(s_webViewId, PanelRect());
-    XBase::WebView::Navigate(s_webViewId, AppUrl());
+    const bool navigated = XBase::WebView::Navigate(s_webViewId, AppUrl());
     XBase::WebView::SetVisible(s_webViewId, true);
-    Log::Info("React 界面已启用，页面来自 XMenu/ui.html");
+    Log::Info(std::string("React 界面已启用，目录映射=")
+        + (mapped ? "成功" : "失败")
+        + "，导航="
+        + (navigated ? "成功" : "失败")
+        + "，页面来自 XMenu/ui.html");
 }
 
 void QueueSaveGame() {

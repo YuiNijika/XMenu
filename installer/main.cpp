@@ -133,6 +133,7 @@ namespace {
         bool installXMenuSA = false;
         bool installXMenuVC = false;
         bool installXMenuIII = false;
+        bool installXMenuVI = false;
         bool installRootDependencies = true;
     };
 
@@ -140,7 +141,8 @@ namespace {
         Unknown,
         GTA3,
         GTAVC,
-        GTASA
+        GTASA,
+        GTAVI
     };
 
     const wchar_t* GameTypeName(GameType gameType) {
@@ -151,9 +153,17 @@ namespace {
             return L"GTA Vice City";
         case GameType::GTASA:
             return L"GTA San Andreas";
+        case GameType::GTAVI:
+            return L"GTA VI";
         default:
             return L"未知";
         }
+    }
+
+    bool IsTrilogyGame(GameType gameType) {
+        return gameType == GameType::GTA3
+            || gameType == GameType::GTAVC
+            || gameType == GameType::GTASA;
     }
 
     std::string NormalizeSlashes(std::string value) {
@@ -370,6 +380,15 @@ namespace {
         if (leftMajor != rightMajor) return leftMajor < rightMajor ? -1 : 1;
         if (leftMinor != rightMinor) return leftMinor < rightMinor ? -1 : 1;
         if (leftPatch != rightPatch) return leftPatch < rightPatch ? -1 : 1;
+        return 0;
+    }
+
+    // 发布通道排序只用于本地与云端版本的新旧判断
+    int CompareInstallerVersionWithChannel(const std::string& left, const std::string& right) {
+        const int numeric = CompareInstallerVersion(left, right);
+        if (numeric != 0) {
+            return numeric;
+        }
         const int leftChannel = InstallerChannelRank(InstallerVersionChannel(left));
         const int rightChannel = InstallerChannelRank(InstallerVersionChannel(right));
         if (leftChannel != rightChannel) return leftChannel < rightChannel ? -1 : 1;
@@ -384,6 +403,25 @@ namespace {
     bool InstallerSatisfiesRequirement(const std::string& requirement, const std::string& runtimeVersion) {
         std::string normalized = requirement;
         if (normalized.empty() || normalized == "*") return true;
+        // 通道标记按版本字符串匹配，与 XBase 运行时一致
+        {
+            std::string lowered = normalized;
+            while (!lowered.empty() && std::isspace(static_cast<unsigned char>(lowered.front()))) lowered.erase(lowered.begin());
+            while (!lowered.empty() && std::isspace(static_cast<unsigned char>(lowered.back()))) lowered.pop_back();
+            for (char& character : lowered) {
+                character = static_cast<char>(std::tolower(static_cast<unsigned char>(character)));
+            }
+            static const char* const channels[] = { "latest", "alpha", "beta", "rc", "stable", "nightly", "dev" };
+            for (const char* channel : channels) {
+                if (lowered != channel) continue;
+                if (lowered == "latest") return !runtimeVersion.empty();
+                std::string runtime = runtimeVersion;
+                for (char& character : runtime) {
+                    character = static_cast<char>(std::tolower(static_cast<unsigned char>(character)));
+                }
+                return !runtime.empty() && runtime.find(lowered) != std::string::npos;
+            }
+        }
         std::size_t groupStart = 0;
         while (groupStart <= normalized.size()) {
             const std::size_t separator = normalized.find("||", groupStart);
@@ -410,6 +448,7 @@ namespace {
                     }
                 }
                 if (op.empty()) op = "==";
+                // 依赖约束与 XBase 运行时保持一致，预发布后缀不参与比较
                 const int comparison = CompareInstallerVersion(runtimeVersion, clause);
                 if (op == ">=" && comparison < 0) groupOk = false;
                 else if (op == ">" && comparison <= 0) groupOk = false;
@@ -876,7 +915,40 @@ namespace {
         if (PathExists(JoinPath(gameRoot, "gta3.exe"))) {
             return GameType::GTA3;
         }
+        if (PathExists(JoinPath(gameRoot, "game_scarlett_master.exe")) ||
+            PathExists(JoinPath(gameRoot, "GTA6.exe")) ||
+            PathExists(JoinPath(gameRoot, "gta6.exe"))) {
+            return GameType::GTAVI;
+        }
         return GameType::Unknown;
+    }
+
+    std::string ResolveGameRoot(const std::string& selectedRoot, int depth = 2) {
+        if (selectedRoot.empty() || !IsDirectory(selectedRoot)) {
+            return "";
+        }
+        if (DetectGameType(selectedRoot) != GameType::Unknown) {
+            return selectedRoot;
+        }
+        if (depth <= 0) {
+            return "";
+        }
+
+        WIN32_FIND_DATAA data{};
+        HANDLE find = FindFirstFileA(JoinPath(selectedRoot, "*").c_str(), &data);
+        if (find == INVALID_HANDLE_VALUE) {
+            return "";
+        }
+        std::string resolved;
+        do {
+            const std::string name = data.cFileName;
+            if (name == "." || name == "..") continue;
+            if ((data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0) continue;
+            resolved = ResolveGameRoot(JoinPath(selectedRoot, name), depth - 1);
+            if (!resolved.empty()) break;
+        } while (FindNextFileA(find, &data));
+        FindClose(find);
+        return resolved;
     }
 
     std::string GameModuleName(GameType gameType) {
@@ -887,6 +959,8 @@ namespace {
             return "XMenuVC.asi";
         case GameType::GTASA:
             return "XMenuSA.asi";
+        case GameType::GTAVI:
+            return "XMenuVI.dll";
         default:
             return "";
         }
@@ -897,6 +971,8 @@ namespace {
         options.installXMenuIII = gameType == GameType::GTA3;
         options.installXMenuVC = gameType == GameType::GTAVC;
         options.installXMenuSA = gameType == GameType::GTASA;
+        options.installXMenuVI = gameType == GameType::GTAVI;
+        options.installRootDependencies = gameType != GameType::GTAVI;
         return options;
     }
 
@@ -911,9 +987,16 @@ namespace {
         if (options.installXMenuSA) {
             summary << "- GTA SA 模块 -> plugins\\XMenuSA.asi\r\n";
         }
+        if (options.installXMenuVI) {
+            summary << "- GTA VI 模块 -> XMenuVI.dll + XMenuVILoader.exe（游戏根目录）\r\n";
+        }
         summary << "- XMenu data/config -> XBase\\Mods\\XMenu\\\r\n";
-        summary << "- SilentPatch -> plugins\\\r\n";
-        summary << (options.installRootDependencies ? "- Ultimate ASI Loader / D3D8to9 -> 游戏根目录\r\n" : "- Ultimate ASI Loader / D3D8to9 -> 跳过\r\n");
+        if (options.installXMenuIII || options.installXMenuVC || options.installXMenuSA) {
+            summary << "- SilentPatch -> plugins\\\r\n";
+            summary << (options.installRootDependencies ? "- Ultimate ASI Loader / D3D8to9 -> 游戏根目录\r\n" : "- Ultimate ASI Loader / D3D8to9 -> 跳过\r\n");
+        } else {
+            summary << "- ASI Loader / SilentPatch / D3D8to9 -> GTA VI 不需要，已跳过\r\n";
+        }
         return summary.str();
     }
 
@@ -931,7 +1014,36 @@ namespace {
         wchar_t path[MAX_PATH]{};
         SHGetPathFromIDListW(idList, path);
         CoTaskMemFree(idList);
-        return AnsiFromWide(path);
+        const std::string selected = AnsiFromWide(path);
+        const std::string resolved = ResolveGameRoot(selected);
+        return resolved.empty() ? selected : resolved;
+    }
+
+    std::string InstallerDirectory() {
+        char path[32768]{};
+        const DWORD length = GetModuleFileNameA(nullptr, path, sizeof(path));
+        if (length == 0 || length >= sizeof(path)) {
+            return "";
+        }
+        return ParentDirectory(std::string(path, length));
+    }
+
+    std::string FindViInstallFile(const std::string& extractedRoot,
+        const std::string& fileName) {
+        const std::string packaged = FindFirstFileByName(extractedRoot, fileName);
+        if (!packaged.empty()) {
+            return packaged;
+        }
+        const std::string installerDir = InstallerDirectory();
+        if (installerDir.empty()) {
+            return "";
+        }
+        const std::string local = JoinPath(installerDir, fileName);
+        if (PathExists(local)) {
+            return local;
+        }
+        const std::string dist = JoinPath(installerDir, std::string("vi\\dist\\") + fileName);
+        return PathExists(dist) ? dist : "";
     }
 
     std::string ReadInstalledVersion(const std::string& gameRoot) {
@@ -1104,7 +1216,8 @@ namespace {
         return summary.str();
     }
 
-    PackageValidation ValidateReleasePackage(const std::string& extractedRoot) {
+    PackageValidation ValidateReleasePackage(
+        const std::string& extractedRoot, const InstallOptions& options) {
         PackageValidation result;
         const std::string packagePath = FindFirstFileByName(extractedRoot, "package.json");
         if (packagePath.empty()) {
@@ -1129,32 +1242,72 @@ namespace {
             return result;
         }
 
+        const bool installTrilogy = options.installXMenuIII
+            || options.installXMenuVC || options.installXMenuSA;
+        if (!installTrilogy && !options.installXMenuVI) {
+            result.report = "安装选项中没有可安装的 XMenu 游戏模块";
+            return result;
+        }
+
         constexpr const char* InstallerRuntimeVersion = "v0.1.0-rc";
-        if (!InstallerSatisfiesRequirement(result.manifest.xbaseRequirement, InstallerRuntimeVersion)) {
+        if (installTrilogy &&
+            !InstallerSatisfiesRequirement(result.manifest.xbaseRequirement, InstallerRuntimeVersion)) {
             result.report = "发布包要求 XBase " + result.manifest.xbaseRequirement
                 + "，安装器内置运行时为 " + InstallerRuntimeVersion;
             return result;
         }
 
         const std::string packageRoot = FindXMenuPackageRoot(extractedRoot);
-        const char* requiredFiles[] = {
-            "XBase\\Library\\XBaseSA.dll",
-            "XBase\\Library\\XBaseVC.dll",
-            "XBase\\Library\\XBaseIII.dll",
-            "XBase\\Library\\panel\\index.html",
-            "XBase\\Mods\\XMenu\\package.json",
-            "XBase\\Mods\\XMenu\\ui.html"
-        };
-        for (const char* relative : requiredFiles) {
-            if (!PathExists(JoinPath(packageRoot, relative))) {
-                result.report = std::string("发布包缺少必需文件：") + relative;
-                return result;
+        if (installTrilogy) {
+            const char* requiredFiles[] = {
+                "XBase\\Library\\XBaseSA.dll",
+                "XBase\\Library\\XBaseVC.dll",
+                "XBase\\Library\\XBaseIII.dll",
+                "XBase\\Library\\panel\\index.html",
+                "XBase\\Mods\\XMenu\\package.json",
+                "XBase\\Mods\\XMenu\\ui.html"
+            };
+            for (const char* relative : requiredFiles) {
+                if (!PathExists(JoinPath(packageRoot, relative))) {
+                    result.report = std::string("发布包缺少必需文件：") + relative;
+                    return result;
+                }
+            }
+            const struct SelectedModule {
+                const char* fileName;
+                bool selected;
+            } modules[] = {
+                { "XMenuSA.asi", options.installXMenuSA },
+                { "XMenuVC.asi", options.installXMenuVC },
+                { "XMenuIII.asi", options.installXMenuIII }
+            };
+            for (const SelectedModule& module : modules) {
+                if (!module.selected) continue;
+                if (FindFirstFileByName(extractedRoot, module.fileName).empty()) {
+                    result.report = std::string("发布包缺少所选模块：") + module.fileName;
+                    return result;
+                }
             }
         }
+
+        if (options.installXMenuVI) {
+            for (const char* fileName : { "XMenuVI.dll", "XMenuVILoader.exe" }) {
+                if (FindViInstallFile(extractedRoot, fileName).empty()) {
+                    result.report = std::string(
+                        "发布包与安装器目录均缺少 GTA VI 文件：") + fileName;
+                    return result;
+                }
+            }
+        }
+
         result.ok = true;
-        result.report = "XMenu package.json 与 XBase 运行时约束校验通过（XBase "
-            + result.manifest.version + " / engines.xbase="
-            + (result.manifest.xbaseRequirement.empty() ? "*" : result.manifest.xbaseRequirement) + "）";
+        if (installTrilogy) {
+            result.report = "XMenu package.json 与运行时约束校验通过（XBase "
+                + result.manifest.version + " / engines.xbase="
+                + (result.manifest.xbaseRequirement.empty() ? "*" : result.manifest.xbaseRequirement) + "）";
+        } else {
+            result.report = "XMenu package.json 校验通过（GTA VI x64 模块不依赖 32 位 XBase 运行时）";
+        }
         return result;
     }
 
@@ -1200,11 +1353,15 @@ namespace {
         return options;
     }
 
-    bool InstallRelease(const std::string& extractedRoot, const std::string& gameRoot, const std::string& version, const InstallOptions& options) {
+    bool InstallRelease(const std::string& extractedRoot, const std::string& gameRoot,
+        const std::string& version, GameType gameType, const InstallOptions& options) {
         const std::string pluginsDir = JoinPath(gameRoot, "plugins");
         const std::string xbaseDir = JoinPath(gameRoot, "XBase");
         const std::string xmenuDir = JoinPath(xbaseDir, "Mods\\XMenu");
-        EnsureDirectory(pluginsDir);
+        const bool installTrilogy = options.installXMenuIII
+            || options.installXMenuVC || options.installXMenuSA;
+        const bool installVI = options.installXMenuVI;
+        if (installTrilogy) EnsureDirectory(pluginsDir);
         EnsureDirectory(xmenuDir);
 
         std::vector<InstalledFile> manifestFiles;
@@ -1237,7 +1394,7 @@ namespace {
             AppendInstallLog(gameRoot, std::string("Installed plugins\\") + asiName);
             copiedAnyAsi = true;
         }
-        if (!copiedAnyAsi) {
+        if (installTrilogy && !copiedAnyAsi) {
             AppendInstallLog(gameRoot, "ERROR missing XMenu asi files in release asset");
             AskInstallerDialog(InstallerTitle, L"安装失败：发布包中缺少 XMenu 的 asi 文件。", MB_ICONERROR | MB_OK);
             return false;
@@ -1246,59 +1403,96 @@ namespace {
         const std::string packageRoot = FindXMenuPackageRoot(extractedRoot);
         const std::string packageXbaseDir = JoinPath(packageRoot, "XBase");
         const std::string packageModDir = JoinPath(packageXbaseDir, "Mods\\XMenu");
-        InstallDirectoryContents(
-            packageXbaseDir,
-            xbaseDir,
-            "XBase",
-            gameRoot,
-            manifestFiles);
-        InstallDirectoryContents(
-            packageModDir,
-            xmenuDir,
-            "XBase\\Mods\\XMenu",
-            gameRoot,
-            manifestFiles);
-        AppendInstallLog(gameRoot, "Installed XBase\\Library and XBase\\Mods\\XMenu using package layout");
-
-
-        const std::vector<std::string> silentPatchFiles = CollectInstallableSilentPatchFiles(extractedRoot);
-        if (silentPatchFiles.empty()) {
-            AppendInstallLog(gameRoot, "SilentPatch files not found after scanning release asset");
-        }
-        for (const std::string& source : silentPatchFiles) {
-            const std::string name = FileNameOf(source);
-            const std::string target = JoinPath(pluginsDir, name);
-            if (CopyFileEnsureDirectory(source, target, true)) {
-                AddManifestRecord(manifestFiles, gameRoot, JoinPath("plugins", name));
-                AppendInstallLog(gameRoot, "Installed plugins\\" + name + " from " + source);
-            } else {
-                AppendInstallLog(gameRoot, "ERROR failed to install SilentPatch file: " + source + " -> " + target);
-            }
+        if (installTrilogy) {
+            InstallDirectoryContents(
+                packageXbaseDir,
+                xbaseDir,
+                "XBase",
+                gameRoot,
+                manifestFiles);
+            AppendInstallLog(gameRoot, "Installed XBase\\Library and XBase\\Mods\\XMenu using package layout");
+        } else {
+            InstallDirectoryContents(
+                packageModDir,
+                xmenuDir,
+                "XBase\\Mods\\XMenu",
+                gameRoot,
+                manifestFiles);
+            AppendInstallLog(gameRoot, "Installed XBase\\Mods\\XMenu metadata; skipped 32-bit XBase runtime");
         }
 
-        if (options.installRootDependencies) {
-            const std::vector<std::string> rootDependencies = CollectInstallableRootDependencies(extractedRoot);
-            if (rootDependencies.empty()) {
-                AppendInstallLog(gameRoot, "Root dependency files not found after scanning release asset");
+        if (installVI) {
+            if (gameType != GameType::GTAVI) {
+                AppendInstallLog(gameRoot, "ERROR GTA VI module selected for a non-VI game directory");
+                AskInstallerDialog(InstallerTitle, L"安装失败：GTA VI 模块只能安装到 GTA VI 目录。", MB_ICONERROR | MB_OK);
+                return false;
             }
-            for (const std::string& source : rootDependencies) {
-                const std::string dep = FileNameOf(source);
-                const std::string target = JoinPath(gameRoot, dep);
-                bool overwrite = true;
-                if (PathExists(target)) {
-                    overwrite = AskOverwriteDependency(dep, target) == IDYES;
+            for (const char* fileName : { "XMenuVI.dll", "XMenuVILoader.exe" }) {
+                const std::string source = FindViInstallFile(extractedRoot, fileName);
+                if (source.empty()) {
+                    AppendInstallLog(gameRoot, std::string("ERROR missing GTA VI file: ") + fileName);
+                    AskInstallerDialog(InstallerTitle,
+                        (L"安装失败：发布包与安装器目录均缺少 " + WideFromAnsi(fileName)
+                            + L"。请把 XMenuVI.dll 与 XMenuVILoader.exe 放到安装器同目录。").c_str(),
+                        MB_ICONERROR | MB_OK);
+                    return false;
                 }
-                if (overwrite && CopyFileEnsureDirectory(source, target, true)) {
-                    AddManifestRecord(manifestFiles, gameRoot, dep);
-                    AppendInstallLog(gameRoot, "Installed " + dep + " from " + source);
-                } else if (!overwrite) {
-                    AppendInstallLog(gameRoot, "Skipped existing root dependency " + dep);
+                if (!CopyFileEnsureDirectory(source, JoinPath(gameRoot, fileName), true)) {
+                    AppendInstallLog(gameRoot, std::string("ERROR failed to copy ") + fileName);
+                    AskInstallerDialog(InstallerTitle,
+                        (L"安装失败：复制 " + WideFromAnsi(fileName) + L" 到游戏根目录失败。").c_str(),
+                        MB_ICONERROR | MB_OK);
+                    return false;
+                }
+                AddManifestRecord(manifestFiles, gameRoot, fileName);
+                AppendInstallLog(gameRoot, std::string("Installed ") + fileName
+                    + " from " + source);
+            }
+        }
+
+
+        if (installTrilogy) {
+            const std::vector<std::string> silentPatchFiles = CollectInstallableSilentPatchFiles(extractedRoot);
+            if (silentPatchFiles.empty()) {
+                AppendInstallLog(gameRoot, "SilentPatch files not found after scanning release asset");
+            }
+            for (const std::string& source : silentPatchFiles) {
+                const std::string name = FileNameOf(source);
+                const std::string target = JoinPath(pluginsDir, name);
+                if (CopyFileEnsureDirectory(source, target, true)) {
+                    AddManifestRecord(manifestFiles, gameRoot, JoinPath("plugins", name));
+                    AppendInstallLog(gameRoot, "Installed plugins\\" + name + " from " + source);
                 } else {
-                    AppendInstallLog(gameRoot, "ERROR failed to install root dependency: " + source + " -> " + target);
+                    AppendInstallLog(gameRoot, "ERROR failed to install SilentPatch file: " + source + " -> " + target);
                 }
+            }
+
+            if (options.installRootDependencies) {
+                const std::vector<std::string> rootDependencies = CollectInstallableRootDependencies(extractedRoot);
+                if (rootDependencies.empty()) {
+                    AppendInstallLog(gameRoot, "Root dependency files not found after scanning release asset");
+                }
+                for (const std::string& source : rootDependencies) {
+                    const std::string dep = FileNameOf(source);
+                    const std::string target = JoinPath(gameRoot, dep);
+                    bool overwrite = true;
+                    if (PathExists(target)) {
+                        overwrite = AskOverwriteDependency(dep, target) == IDYES;
+                    }
+                    if (overwrite && CopyFileEnsureDirectory(source, target, true)) {
+                        AddManifestRecord(manifestFiles, gameRoot, dep);
+                        AppendInstallLog(gameRoot, "Installed " + dep + " from " + source);
+                    } else if (!overwrite) {
+                        AppendInstallLog(gameRoot, "Skipped existing root dependency " + dep);
+                    } else {
+                        AppendInstallLog(gameRoot, "ERROR failed to install root dependency: " + source + " -> " + target);
+                    }
+                }
+            } else {
+                AppendInstallLog(gameRoot, "Skipped root dependencies by user choice");
             }
         } else {
-            AppendInstallLog(gameRoot, "Skipped root dependencies by user choice");
+            AppendInstallLog(gameRoot, "Skipped SilentPatch and ASI loader because GTA VI does not use them");
         }
 
         SyncConfigVersion(gameRoot, version);

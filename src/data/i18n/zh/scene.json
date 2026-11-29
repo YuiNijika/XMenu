@@ -33,5 +33,8 @@
   "scene.startMission": "开始任务",
   "scene.noMissions": "没有正在运行的任务。",
   "scene.missionListHint": "点击列表项会立即启动对应任务。",
-  "scene.failMission": "失败当前任务"
+  "scene.failMission": "失败当前任务",
+  "scene.freezeMissionTimer": "冻结任务计时器",
+  "scene.abortMission": "中止当前任务",
+  "scene.passMission": "强制通过任务"
 }

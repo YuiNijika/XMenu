@@ -7,6 +7,7 @@ enum class GameTarget {
     SanAndreas,
     ViceCity,
     III,
+    VI,
 };
 
 enum class ValidationFailure {

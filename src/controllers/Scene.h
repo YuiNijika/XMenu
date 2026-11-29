@@ -12,6 +12,9 @@ namespace Controllers::Scene {
     void RemoveLatestParticle();
     bool StartMission(int missionId);
     void FailMission();
+    void AbortMission();
+    bool PassMission();
+    void ProcessHost();
     void SetFightingStyle(int styleIndex);
     void SetWalkingStyle(int styleIndex);
 }

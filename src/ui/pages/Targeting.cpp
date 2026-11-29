@@ -16,6 +16,69 @@ namespace Pages::Targeting {
 namespace {
 using namespace XBase::Targeting;
 
+void DrawAppearance() {
+    const auto snapshot = GetAppearance();
+    if (snapshot.requestId == 0) return;
+    static AppearanceSnapshot draft;
+    static int upgrade = 1000;
+    static bool rejected = false;
+    if (draft.requestId != snapshot.requestId
+        || (draft.result == AppearanceResult::Pending && snapshot.result != AppearanceResult::Pending)) {
+        draft = snapshot;
+        rejected = false;
+    }
+    draft.result = snapshot.result;
+    XBase::UI::Text(I18n::T("targeting.action.appearance"));
+    char identity[64]{};
+    std::snprintf(identity, sizeof(identity), "%s #%u", I18n::T("targeting.vehicle"), snapshot.target.modelId);
+    XBase::UI::TextDisabled(identity);
+    const char* keys[] = {"targeting.parameter.primary", "targeting.parameter.secondary",
+        "targeting.parameter.tertiary", "targeting.parameter.quaternary"};
+    for (int i = 0; i < snapshot.colorChannels; ++i) {
+        UI::SliderInt(I18n::T(keys[i]), &draft.colors[i], 0, 255);
+    }
+    const bool pending = snapshot.result == AppearanceResult::Pending;
+    const auto submit = [&](Binding binding) {
+        if (pending) return;
+        rejected = !ApplyAppearance(snapshot.requestId, binding);
+        if (!rejected) draft.result = AppearanceResult::Pending;
+    };
+    if (UI::Button(I18n::T("targeting.action.colors"))) {
+        submit({Action::Colors, static_cast<float>(draft.colors[0]),
+            draft.colors[1], draft.colors[2], draft.colors[3]});
+    }
+    for (const auto& info : GetActions(Kind::Vehicle)) {
+        if (!info.supported) continue;
+        if (info.action == Action::Paintjob) {
+            UI::SliderInt(I18n::T("targeting.action.paintjob"), &draft.paintjob, -1, 2);
+            if (UI::Button(I18n::T("targeting.appearance.applyPaintjob"))) {
+                submit({Action::Paintjob, static_cast<float>(draft.paintjob)});
+            }
+        }
+        if (info.action == Action::AddUpgrade) {
+            UI::SliderInt(I18n::T("targeting.appearance.upgrade"), &upgrade, 1000, 1193);
+            if (UI::Button(I18n::T("targeting.action.addUpgrade"))) {
+                submit({Action::AddUpgrade, static_cast<float>(upgrade)});
+            }
+            XBase::UI::TextDisabled(I18n::T("targeting.appearance.installed"));
+            for (int model : snapshot.upgrades) {
+                if (model < 1000) continue;
+                char label[128]{};
+                std::snprintf(label, sizeof(label), "%s #%d", I18n::T("targeting.action.removeUpgrade"), model);
+                if (UI::Button(label)) submit({Action::RemoveUpgrade, static_cast<float>(model)});
+            }
+            if (UI::Button(I18n::T("targeting.action.removeAllUpgrades"))) submit({Action::RemoveAllUpgrades});
+        }
+    }
+    if (rejected || snapshot.result != AppearanceResult::None) {
+        const char* status = rejected || snapshot.result == AppearanceResult::Failed ? "failed"
+            : pending ? "pending" : "applied";
+        XBase::UI::Text(I18n::T((std::string("targeting.appearance.") + status).c_str()));
+    }
+    if (UI::Button(I18n::T("targeting.appearance.close"))) CloseAppearance(snapshot.requestId);
+    XBase::UI::Separator();
+}
+
 bool DrawMenu(Kind kind, Menu& menu) {
     const auto actions = GetActions(kind);
     const char* directions[] = {"top", "topRight", "bottomRight", "bottom", "bottomLeft", "topLeft"};
@@ -85,6 +148,7 @@ bool DrawMenu(Kind kind, Menu& menu) {
 }
 
 void Draw() {
+    DrawAppearance();
     Config config = GetConfig();
     bool changed = false;
     XBase::UI::BeginGroupBox("TargetingGeneral");

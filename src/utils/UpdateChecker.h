@@ -34,6 +34,7 @@ namespace UpdateChecker {
     // 双源检测，优先 GTAMODX，失败回退 GitHub
     void Start(const char* currentVersion);
     void Refresh();
+    void Shutdown();
     bool IsChecking();
     bool HasUpdate();
     UpdateInfo GetUpdateInfo();

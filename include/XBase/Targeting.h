@@ -21,7 +21,7 @@ enum class Action {
     Weapon, OpenDoor, WarpToSeat, Heavy, Watertight, PopDoor, SkidMarks,
     Particles, DriverTargetable, HeatSeekingTargetable, PetrolTankWeakPoint,
     Siren, TakeLessDamage, Paintjob, AddUpgrade, RemoveUpgrade, RemoveAllUpgrades, Freeze, Delete,
-    EnterVehicle, Count
+    EnterVehicle, Appearance, Count
 };
 
 enum class Parameter { None, Number, Toggle, Colors, Weapon, Door, Seat };
@@ -77,6 +77,23 @@ struct Target {
     float health = 0.0f;
     bool selected = false;
 };
+
+enum class AppearanceResult { None, Pending, Applied, Failed };
+
+struct AppearanceSnapshot {
+    std::uint32_t requestId = 0;
+    std::uint32_t revision = 0;
+    Target target;
+    std::array<int, 4> colors{};
+    int colorChannels = 0;
+    int paintjob = -1;
+    std::array<int, 15> upgrades{};
+    AppearanceResult result = AppearanceResult::None;
+};
+
+AppearanceSnapshot GetAppearance();
+bool ApplyAppearance(std::uint32_t requestId, const Binding& binding);
+void CloseAppearance(std::uint32_t requestId);
 
 struct Labels {
     std::string ped = "NPC";
