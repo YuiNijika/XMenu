@@ -582,6 +582,28 @@ void Menu::StartNativeProbe(bool reinitialize) {
                 return;
             }
         }
+
+        // 注入通常发生在游戏主映像加载完成之前。先在 exe 上探测会误判版本，
+        // 只能靠手动“重新初始化”，所以启动时先等已知版本映像出现。
+        if (!allowUnknownProfile && !XBase::VI::GameImageReady()) {
+            constexpr ULONGLONG kImageWaitMs = 60000;
+            constexpr DWORD kImagePollMs = 250;
+            XBase::Log::Info("VI: 等待游戏主映像加载后再初始化 Native");
+            {
+                std::lock_guard lock(probeMutex_);
+                probeMessage_ = "正在等待游戏主映像加载";
+            }
+            const ULONGLONG deadline = GetTickCount64() + kImageWaitMs;
+            while (!UnloadRequested() && GetTickCount64() < deadline) {
+                Sleep(kImagePollMs);
+                if (XBase::VI::GameImageReady()) break;
+            }
+            if (UnloadRequested()) {
+                probeRunning_.store(false, std::memory_order_release);
+                return;
+            }
+        }
+
         const bool ok = XBase::VI::Initialize(allowUnknownProfile);
         if (ok && playerGod) {
             XBase::VI::SetPlayerInvincible(true);

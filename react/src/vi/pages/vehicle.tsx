@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Slider } from '@/components/ui/slider'
@@ -7,7 +7,13 @@ import { runAction, runActionQuiet } from '@/lib/actions'
 import { call } from '@/lib/bridge'
 import { useI18n } from '@/lib/i18n'
 import { Field, NumberField, ValueRow, formatVector } from '@/vi/components'
-import type { ViSnapshot, ViVehiclePreset } from '@/vi/types'
+import type {
+  ViSnapshot,
+  ViVehicleCatalog,
+  ViVehicleCatalogItem,
+  ViVehiclePreset,
+  ViVehicleSpawnStatus,
+} from '@/vi/types'
 
 type Props = {
   snapshot: ViSnapshot | null
@@ -23,6 +29,13 @@ export function ViVehiclePage({ snapshot, refresh }: Props) {
   const [extra, setExtra] = useState('0')
   const [extraEnabled, setExtraEnabled] = useState(true)
   const [dirt, setDirt] = useState([0])
+  const [catalog, setCatalog] = useState<ViVehicleCatalogItem[]>([])
+  const [catalogAvailable, setCatalogAvailable] = useState(false)
+  const [search, setSearch] = useState('')
+  const [model, setModel] = useState('0')
+  const [distance, setDistance] = useState('12')
+  const [spawn, setSpawn] = useState<ViVehicleSpawnStatus | null>(null)
+  const [nitro, setNitro] = useState(false)
 
   useEffect(() => {
     let alive = true
@@ -31,10 +44,52 @@ export function ViVehiclePage({ snapshot, refresh }: Props) {
         if (alive) setPresets(Array.isArray(items) ? items : [])
       })
       .catch(() => {})
+    call<boolean>('vi.vehicle.nitro')
+      .then((enabled) => {
+        if (alive) setNitro(Boolean(enabled))
+      })
+      .catch(() => {})
     return () => {
       alive = false
     }
   }, [])
+
+  useEffect(() => {
+    let alive = true
+    call<ViVehicleCatalog>('vi.vehicle.catalog')
+      .then((result) => {
+        if (!alive) return
+        setCatalog(Array.isArray(result?.items) ? result.items : [])
+        setCatalogAvailable(Boolean(result?.spawnAvailable))
+      })
+      .catch(() => {})
+    const timer = window.setInterval(() => {
+      call<ViVehicleSpawnStatus>('vi.vehicle.spawnStatus')
+        .then((status) => {
+          if (!alive) return
+          setSpawn(status)
+          if (status.detected) refresh()
+        })
+        .catch(() => {})
+    }, 700)
+    return () => {
+      alive = false
+      window.clearInterval(timer)
+    }
+  }, [refresh])
+
+  const filtered = useMemo(() => {
+    const keyword = search.trim().toLowerCase()
+    const items = keyword
+      ? catalog.filter(
+          (item) =>
+            item.name.toLowerCase().includes(keyword) ||
+            item.internalName.toLowerCase().includes(keyword) ||
+            item.categoryName.includes(keyword),
+        )
+      : catalog
+    return items
+  }, [catalog, search])
 
   const selectedPreset = presets[presetIndex]
   const presetLabel = (preset: ViVehiclePreset) => (lang === 'en' ? preset.nameEn : preset.name)
@@ -97,7 +152,28 @@ export function ViVehiclePage({ snapshot, refresh }: Props) {
               >
                 {t('vi.vehicle.engineOff')}
               </Button>
+              <Button
+                variant="outline"
+                disabled={!vehicle?.valid}
+                onClick={() => void runAction('vi.vehicle.refillFuel', undefined, 'vi.vehicle.refillFuel')}
+              >
+                {t('vi.vehicle.refillFuel')}
+              </Button>
             </div>
+            <label className="flex items-center justify-between rounded-xl border border-border/60 px-4 py-3 text-sm">
+              <span>{t('vi.vehicle.nitro')}</span>
+              <Switch
+                checked={nitro}
+                onCheckedChange={(enabled) => {
+                  void runActionQuiet('vi.vehicle.nitro', { enabled }).then((ok) => {
+                    setNitro(ok ? enabled : !enabled)
+                  })
+                }}
+              />
+            </label>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {t('vi.vehicle.nitroHint')}
+            </p>
             <Button
               disabled={!vehicle?.valid}
               onClick={() =>
@@ -106,6 +182,81 @@ export function ViVehiclePage({ snapshot, refresh }: Props) {
             >
               {t('vi.vehicle.teleportWaypoint')}
             </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card className="lg:col-span-2">
+        <CardHeader>
+          <CardTitle>{t('vi.vehicle.spawn')}</CardTitle>
+          <CardDescription>{t('vi.vehicle.spawnHint')}</CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-4 md:grid-cols-2">
+          <div className="flex flex-col gap-3">
+            <Field label={t('vi.vehicle.search')}>
+              <input
+                value={search}
+                onChange={(event) => setSearch(event.currentTarget.value)}
+                placeholder={t('vi.vehicle.searchHint')}
+                className="h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+              />
+            </Field>
+            <Field
+              label={t('vi.vehicle.model')}
+              hint={`${filtered.length} / ${catalog.length}`}
+            >
+              <select
+                value={model}
+                onChange={(event) => setModel(event.currentTarget.value)}
+                className="h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+              >
+                <option value="0">{t('vi.vehicle.currentModel')}</option>
+                {filtered.map((item) => (
+                  <option key={item.model} value={item.model}>
+                    {lang === 'en' ? item.nameEn : item.name} ·{' '}
+                    {lang === 'en' ? item.categoryNameEn : item.categoryName}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+          <div className="flex flex-col gap-3">
+            <NumberField
+              label={t('vi.vehicle.distance')}
+              value={distance}
+              onChange={setDistance}
+              hint={t('vi.vehicle.distanceHint')}
+            />
+            <div className="flex flex-wrap gap-2">
+              <Button
+                disabled={!catalogAvailable}
+                onClick={() =>
+                  void runAction('vi.vehicle.spawn', {
+                    model,
+                    distance: Number(distance),
+                  })
+                }
+              >
+                {t('vi.vehicle.spawnNow')}
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => void runAction('vi.vehicle.cancelSpawn', undefined, 'vi.vehicle.cancelSpawn')}
+              >
+                {t('vi.vehicle.cancelSpawn')}
+              </Button>
+            </div>
+            <ValueRow
+              label={t('vi.vehicle.spawnState')}
+              value={
+                spawn?.busy || spawn?.state !== 'idle'
+                  ? t(`vi.vehicle.spawnState.${spawn?.state ?? 'idle'}`)
+                  : t('vi.common.no')
+              }
+            />
+            {spawn?.detected ? (
+              <ValueRow label={t('vi.vehicle.spawnedEntity')} value={spawn.vehicle} />
+            ) : null}
           </div>
         </CardContent>
       </Card>

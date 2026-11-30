@@ -1,24 +1,48 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
 import { runAction, runActionQuiet } from '@/lib/actions'
+import { call } from '@/lib/bridge'
 import { useI18n } from '@/lib/i18n'
 import { formatClock } from '@/vi/components'
-import type { ViSnapshot } from '@/vi/types'
+import type { ViSnapshot, ViWeather } from '@/vi/types'
 
 type Props = {
   snapshot: ViSnapshot | null
 }
 
 export function ViWorldPage({ snapshot }: Props) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const world = snapshot?.world
   const [hour, setHour] = useState([12])
   const [minute, setMinute] = useState([0])
   const [second, setSecond] = useState([0])
   const [paused, setPaused] = useState(false)
+  const [scale, setScale] = useState('0.5')
+  const [weather, setWeather] = useState<ViWeather | null>(null)
+  const [weatherHash, setWeatherHash] = useState('0')
+
+  useEffect(() => {
+    let alive = true
+    call<ViWeather>('vi.world.weather')
+      .then((result) => {
+        if (!alive) return
+        setWeather(result)
+        if (result?.current) setWeatherHash(String(result.current))
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  const weatherLabel = (hash: number) => {
+    const found = weather?.types.find((item) => item.hash === hash)
+    if (!found) return `0x${hash.toString(16).toUpperCase()}`
+    return lang === 'en' ? found.nameEn : found.name
+  }
 
   const readClock = () => {
     if (!world) return
@@ -130,6 +154,92 @@ export function ViWorldPage({ snapshot }: Props) {
           </label>
           <div className="rounded-xl border border-border/60 p-3 text-xs leading-relaxed text-muted-foreground">
             {t('vi.world.note')}
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{t('vi.world.timeScale')}</CardTitle>
+          <CardDescription>{t('vi.world.timeScaleHint')}</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <span>{t('vi.world.timeScaleValue')}</span>
+            <span className="font-semibold text-foreground">
+              {(world?.timeScale ?? 1).toFixed(2)}
+            </span>
+          </div>
+          <input
+            type="range"
+            min={0.1}
+            max={1}
+            step={0.05}
+            value={Number(scale)}
+            onChange={(event) => setScale(event.currentTarget.value)}
+            className="w-full accent-primary"
+          />
+          <div className="flex flex-wrap gap-2">
+            <Button
+              onClick={() =>
+                void runAction('vi.world.timeScale', { scale: Number(scale) })
+              }
+            >
+              {t('vi.world.applyTimeScale')}
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() =>
+                void runAction('vi.world.timeScale', { restore: true })
+              }
+            >
+              {t('vi.world.restoreTimeScale')}
+            </Button>
+          </div>
+          <div className="rounded-xl border border-border/60 p-3 text-xs leading-relaxed text-muted-foreground">
+            {t('vi.world.timeScaleNote')}
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{t('vi.world.weather')}</CardTitle>
+          <CardDescription>{t('vi.world.weatherHint')}</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <span>{t('vi.world.currentWeather')}</span>
+            <span className="font-semibold text-foreground">
+              {world?.weatherValid ? weatherLabel(world.weather) : t('vi.common.unavailable')}
+            </span>
+          </div>
+          <select
+            value={weatherHash}
+            onChange={(event) => setWeatherHash(event.currentTarget.value)}
+            className="h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+          >
+            {(weather?.types ?? []).map((item) => (
+              <option key={item.hash} value={String(item.hash)}>
+                {lang === 'en' ? item.nameEn : item.name}
+              </option>
+            ))}
+          </select>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              disabled={!weather?.available || weather.types.length === 0}
+              onClick={() =>
+                void runAction('vi.world.weather', { hash: Number(weatherHash) })
+              }
+            >
+              {t('vi.world.applyWeather')}
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => void runAction('vi.world.weather', { restore: true })}
+            >
+              {t('vi.world.restoreWeather')}
+            </Button>
           </div>
         </CardContent>
       </Card>

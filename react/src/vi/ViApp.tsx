@@ -6,7 +6,9 @@ import { call, type CapabilityReport } from '@/lib/bridge'
 import { useI18n } from '@/lib/i18n'
 import type { MenuInfo } from '@/pages/settings'
 import { ViAboutPage } from '@/vi/pages/about'
+import { ViMapPage } from '@/vi/pages/map'
 import { ViPlayerPage } from '@/vi/pages/player'
+import { ViProgressPage } from '@/vi/pages/progress'
 import { ViSessionPage } from '@/vi/pages/session'
 import { ViSettingsPage } from '@/vi/pages/settings'
 import { ViVehiclePage } from '@/vi/pages/vehicle'
@@ -25,6 +27,8 @@ const ViPages: ViPage[] = [
   { id: 'player', label: 'vi.tab.player', titleKey: 'vi.tab.player', subtitleKey: 'vi.player.subtitle' },
   { id: 'weapon', label: 'vi.tab.weapon', titleKey: 'vi.tab.weapon', subtitleKey: 'vi.weapon.subtitle' },
   { id: 'vehicle', label: 'vi.tab.vehicle', titleKey: 'vi.tab.vehicle', subtitleKey: 'vi.vehicle.subtitle' },
+  { id: 'map', label: 'vi.tab.map', titleKey: 'vi.tab.map', subtitleKey: 'vi.map.subtitle' },
+  { id: 'progress', label: 'vi.tab.progress', titleKey: 'vi.tab.progress', subtitleKey: 'vi.progress.subtitle' },
   { id: 'world', label: 'vi.tab.world', titleKey: 'vi.tab.world', subtitleKey: 'vi.world.subtitle' },
   { id: 'about', label: 'vi.tab.about', titleKey: 'vi.tab.about', subtitleKey: 'vi.about.subtitle' },
   { id: 'settings', label: 'vi.tab.settings', titleKey: 'vi.tab.settings', subtitleKey: 'vi.settings.subtitle' },
@@ -129,6 +133,10 @@ function renderPage(
       return <ViWeaponPage refresh={refresh} />
     case 'vehicle':
       return <ViVehiclePage snapshot={snapshot} refresh={refresh} />
+    case 'map':
+      return <ViMapPage refresh={refresh} />
+    case 'progress':
+      return <ViProgressPage snapshot={snapshot} refresh={refresh} />
     case 'world':
       return <ViWorldPage snapshot={snapshot} />
     case 'about':

@@ -1,12 +1,16 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
+import { toast } from '@/components/ui/toast'
 import { runAction, runActionQuiet } from '@/lib/actions'
+import { call } from '@/lib/bridge'
 import { useI18n } from '@/lib/i18n'
 import { Field, NumberField, ValueRow, formatVector } from '@/vi/components'
 import type { ViSnapshot } from '@/vi/types'
+
+const ArmourPartCount = 6
 
 type Props = {
   snapshot: ViSnapshot | null
@@ -17,6 +21,8 @@ export function ViPlayerPage({ snapshot, refresh }: Props) {
   const { t, lang } = useI18n()
   const player = snapshot?.player
   const [health, setHealth] = useState('200')
+  const [depletion, setDepletion] = useState('1')
+  const [recharge, setRecharge] = useState('1')
   const [wanted, setWanted] = useState([0])
   const [freezeWanted, setFreezeWanted] = useState(false)
   const [withVehicle, setWithVehicle] = useState(true)
@@ -24,10 +30,28 @@ export function ViPlayerPage({ snapshot, refresh }: Props) {
   const [y, setY] = useState('0')
   const [z, setZ] = useState('0')
   const [cashAmount, setCashAmount] = useState('100000')
+  const [maxWanted, setMaxWanted] = useState('6')
+  const [noclipSpeed, setNoclipSpeed] = useState('10')
   const cash = snapshot?.cash
+  const protections = snapshot?.protections
+  const teleport = snapshot?.teleport
+  const progress = snapshot?.progress
+
+  useEffect(() => {
+    if (player) setMaxWanted(String(player.maxWanted))
+  }, [player?.maxWanted])
+
+  useEffect(() => {
+    if (protections) setNoclipSpeed(String(protections.noclipSpeed))
+  }, [protections?.noclipSpeed])
 
   const toggleGod = async (enabled: boolean) => {
     await runActionQuiet('vi.player.godMode', { enabled })
+    refresh()
+  }
+
+  const toggleProtection = async (feature: string, enabled: boolean) => {
+    await runActionQuiet('vi.player.protections', { feature, enabled })
     refresh()
   }
 
@@ -41,6 +65,32 @@ export function ViPlayerPage({ snapshot, refresh }: Props) {
   const formatCash = (amount: number) =>
     amount.toLocaleString(lang === 'zh' ? 'zh-CN' : 'en-US')
 
+  type CashReply = { queued?: boolean; amount?: number; valid?: boolean }
+
+  const cashAction = async (
+    method: 'vi.player.setCash' | 'vi.player.addCash' | 'vi.player.addCashTransaction',
+    params: Record<string, unknown>,
+  ) => {
+    const label = t(method)
+    try {
+      const result = await call<CashReply>(method, params)
+      refresh()
+      const description = result?.queued
+        ? `${label} · ${t('vi.player.cashQueued')}`
+        : result?.valid
+          ? `${label} · ${t('vi.player.cashNow')} ${formatCash(result.amount ?? 0)}`
+          : label
+      toast.add({ type: 'success', title: t('react.done'), description })
+    } catch (reason: unknown) {
+      const message = reason instanceof Error ? reason.message : String(reason)
+      toast.add({
+        type: 'error',
+        title: t('react.failed'),
+        description: message ? `${label} · ${message}` : label,
+      })
+    }
+  }
+
   return (
     <div className="grid gap-5 lg:grid-cols-2">
       <Card className="lg:col-span-2">
@@ -52,7 +102,23 @@ export function ViPlayerPage({ snapshot, refresh }: Props) {
           <div>
             <ValueRow label={t('vi.session.entity')} value={player?.ped || '—'} />
             <ValueRow label={t('vi.session.position')} value={formatVector(player?.position, 2)} />
+            <ValueRow
+              label={t('vi.player.currentHealth')}
+              value={player?.valid ? player.health : '—'}
+            />
             <ValueRow label={t('vi.session.maxHealth')} value={player?.maxHealth ?? 0} />
+            <ValueRow
+              label={t('vi.player.currentStamina')}
+              value={player?.valid ? player.stamina.toFixed(1) : '—'}
+            />
+            <ValueRow
+              label={t('vi.player.maxStamina')}
+              value={player?.valid ? player.maxStamina.toFixed(1) : '—'}
+            />
+            <ValueRow
+              label={t('vi.player.armourParts')}
+              value={player ? `${player.armourParts ?? 0} / ${ArmourPartCount}` : '—'}
+            />
           </div>
           <div className="flex flex-col gap-3">
             <label className="flex items-center justify-between rounded-xl border border-border/60 px-4 py-3 text-sm">
@@ -135,6 +201,145 @@ export function ViPlayerPage({ snapshot, refresh }: Props) {
               {t('vi.player.refillStamina')}
             </Button>
           </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <NumberField
+              label={t('vi.player.staminaDepletion')}
+              value={depletion}
+              onChange={setDepletion}
+              step={0.1}
+              hint={t('vi.player.staminaMultiplierHint')}
+            />
+            <NumberField
+              label={t('vi.player.staminaRecharge')}
+              value={recharge}
+              onChange={setRecharge}
+              step={0.1}
+              hint={t('vi.player.staminaMultiplierHint')}
+            />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              onClick={() =>
+                void runAction('vi.player.staminaModifiers', {
+                  depletion: Number(depletion),
+                  recharge: Number(recharge),
+                })
+              }
+            >
+              {t('vi.player.applyStaminaModifiers')}
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() =>
+                void runAction('vi.player.staminaModifiers', { reset: true })
+              }
+            >
+              {t('vi.player.resetStaminaModifiers')}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card className="lg:col-span-2">
+        <CardHeader>
+          <CardTitle>{t('vi.player.protections')}</CardTitle>
+          <CardDescription>{t('vi.player.protectionsHint')}</CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-4 md:grid-cols-2">
+          <div className="flex flex-col gap-2">
+            <label className="flex items-center justify-between rounded-xl border border-border/60 px-4 py-3 text-sm">
+              <span>{t('vi.player.noRagdoll')}</span>
+              <Switch
+                disabled={!protections?.noRagdollAvailable}
+                checked={protections?.noRagdoll ?? false}
+                onCheckedChange={(enabled) => void toggleProtection('noRagdoll', enabled)}
+              />
+            </label>
+            <label className="flex items-center justify-between rounded-xl border border-border/60 px-4 py-3 text-sm">
+              <span>{t('vi.player.invisible')}</span>
+              <Switch
+                disabled={!protections?.invisibleAvailable}
+                checked={protections?.invisible ?? false}
+                onCheckedChange={(enabled) => void toggleProtection('invisible', enabled)}
+              />
+            </label>
+            <label className="flex items-center justify-between rounded-xl border border-border/60 px-4 py-3 text-sm">
+              <span>{t('vi.player.longBreath')}</span>
+              <Switch
+                disabled={!protections?.longBreathAvailable}
+                checked={protections?.longBreath ?? false}
+                onCheckedChange={(enabled) => void toggleProtection('longBreath', enabled)}
+              />
+            </label>
+            <label className="flex items-center justify-between rounded-xl border border-border/60 px-4 py-3 text-sm">
+              <span>{t('vi.player.bulletproofTyres')}</span>
+              <Switch
+                disabled={!protections?.bulletproofTyresAvailable}
+                checked={protections?.bulletproofTyres ?? false}
+                onCheckedChange={(enabled) => void toggleProtection('bulletproofTyres', enabled)}
+              />
+            </label>
+            <label className="flex items-center justify-between rounded-xl border border-border/60 px-4 py-3 text-sm">
+              <span>{t('vi.player.noclip')}</span>
+              <Switch
+                disabled={!protections?.noclipAvailable}
+                checked={protections?.noclip ?? false}
+                onCheckedChange={(enabled) => void toggleProtection('noclip', enabled)}
+              />
+            </label>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {t('vi.player.noclipHint')}
+            </p>
+          </div>
+          <div className="flex flex-col gap-4">
+            <div className="flex items-end gap-2">
+              <NumberField
+                className="flex-1"
+                label={t('vi.player.noclipSpeed')}
+                value={noclipSpeed}
+                onChange={setNoclipSpeed}
+                hint={t('vi.player.noclipSpeedHint')}
+              />
+              <Button
+                variant="outline"
+                onClick={() =>
+                  void runAction('vi.player.protections', { speed: Number(noclipSpeed) })
+                }
+              >
+                {t('vi.common.save')}
+              </Button>
+            </div>
+            <div className="flex items-end gap-2">
+              <NumberField
+                className="flex-1"
+                label={t('vi.player.maxWanted')}
+                value={maxWanted}
+                onChange={setMaxWanted}
+                hint={t('vi.player.maxWantedHint')}
+              />
+              <Button
+                variant="outline"
+                onClick={() =>
+                  void runAction('vi.player.maxWanted', { level: Number(maxWanted) })
+                }
+              >
+                {t('vi.player.applyMaxWanted')}
+              </Button>
+            </div>
+            <Button
+              variant="outline"
+              disabled={player?.armourAvailable === false}
+              onClick={() => void runAction('vi.player.refillArmour', undefined, 'vi.player.refillArmour')}
+            >
+              {t('vi.player.refillArmour')}
+            </Button>
+            {player?.armourAvailable === false && (
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {t('vi.player.armourUnavailable')}
+              </p>
+            )}
+          </div>
         </CardContent>
       </Card>
 
@@ -188,6 +393,18 @@ export function ViPlayerPage({ snapshot, refresh }: Props) {
               {formatVector(player?.position, 2)}
             </div>
           </Field>
+          <ValueRow
+            label={t('vi.player.teleportState')}
+            value={t(`vi.teleport.state.${teleport?.state ?? 'idle'}`)}
+          />
+          {teleport?.busy ? (
+            <Button
+              variant="outline"
+              onClick={() => void runAction('vi.player.cancelTeleport', undefined, 'vi.player.cancelTeleport')}
+            >
+              {t('vi.player.cancelTeleport')}
+            </Button>
+          ) : null}
         </CardContent>
       </Card>
 
@@ -219,29 +436,38 @@ export function ViPlayerPage({ snapshot, refresh }: Props) {
             />
             <div className="flex flex-wrap gap-2">
               <Button
-                onClick={() => {
-                  void runAction('vi.player.setCash', {
-                    amount: Number(cashAmount),
-                  }).then((ok) => {
-                    if (ok) refresh()
-                  })
-                }}
+                onClick={() =>
+                  void cashAction('vi.player.setCash', { amount: Number(cashAmount) })
+                }
               >
                 {t('vi.player.setCash')}
               </Button>
               <Button
                 variant="outline"
-                onClick={() => {
-                  void runAction('vi.player.addCash', {
-                    delta: Number(cashAmount),
-                  }).then((ok) => {
-                    if (ok) refresh()
-                  })
-                }}
+                onClick={() =>
+                  void cashAction('vi.player.addCash', { delta: Number(cashAmount) })
+                }
               >
                 {t('vi.player.addCash')}
               </Button>
+              <Button
+                variant="outline"
+                disabled={progress?.cashTransactionActive}
+                onClick={() =>
+                  void cashAction('vi.player.addCashTransaction', {
+                    amount: Number(cashAmount),
+                  })
+                }
+              >
+                {t('vi.player.addCashTransaction')}
+              </Button>
             </div>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {t('vi.player.cashTransactionHint')}
+            </p>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {t(`vi.progress.state.${progress?.state ?? 'idle'}`)}
+            </p>
           </div>
         </CardContent>
       </Card>

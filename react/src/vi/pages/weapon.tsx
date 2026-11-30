@@ -135,6 +135,7 @@ export function ViWeaponPage({ refresh }: Props) {
             <span>{handlerLabel('SET_INVENTORY_ITEM_COUNT', handlers.setCount)}</span>
             <span>{handlerLabel(t('vi.weapon.inventoryHandler'), handlers.inventory)}</span>
             <span>{handlerLabel('INFINITE_AMMO', handlers.infiniteAmmo)}</span>
+            <span>{handlerLabel('REFILL_AMMO', handlers.refillAmmo)}</span>
           </div>
         ) : null}
         {handlers && !handlers.giveItem ? (
@@ -165,6 +166,15 @@ export function ViWeaponPage({ refresh }: Props) {
             }}
           >
             {t('vi.weapon.setAmmo')}
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => {
+              void runAction('vi.weapon.refillAmmo', undefined, 'vi.weapon.refillAmmo')
+                .then(afterMutation)
+            }}
+          >
+            {t('vi.weapon.refillAmmo')}
           </Button>
         </div>
         {state?.verified ? (
