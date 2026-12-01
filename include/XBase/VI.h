@@ -225,7 +225,12 @@ bool SetProtection(Protection feature, bool enabled);
 bool SetNoclipSpeed(float speed);
 bool RefillPlayerArmour();
 
-// 武器：GTA VI 使用物品/库存类 Native，全部为实验性能力，失败时只记录日志。
+// 武器：通过库存集合定位物品实例并回读数量；发放走引擎自己的加物品事务
+// （inventory+0x190 哈希表），不经过 GIVE_ITEM 的在线库存服务。
+// 传入 WEAPONSPEC_* 会被库存服务静默丢弃，WeaponItemHash 用于把规格转换成
+// 玩家向的 WEAPONPRESET_* 物品 hash；NPC 的 AMBIENT 配方不进玩家库存。
+// 未收录的规格返回 0，调用方应如实报告不支持。
+[[nodiscard]] std::uint32_t WeaponItemHash(std::uint32_t weaponSpecHash);
 bool SetPlayerInfiniteAmmo(bool enabled, std::uint32_t weaponHash);
 bool GiveWeapon(std::uint32_t weaponHash, int quantity);
 bool SetWeaponAmmo(std::uint32_t weaponHash, int count);
@@ -234,6 +239,7 @@ bool SetWeaponAmmo(std::uint32_t weaponHash, int count);
 // 武器 Native 是否在当前游戏版本可用，供菜单和日志自检。
 struct WeaponDiagnostics {
     bool giveItem = false;
+    bool giveWeapon = false;
     bool setCount = false;
     bool inventory = false;
     bool infiniteAmmo = false;

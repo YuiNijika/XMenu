@@ -89,6 +89,7 @@ export type ViWeaponState = {
   updatedAtMs: number
   handlers: {
     giveItem: boolean
+    giveWeapon: boolean
     setCount: boolean
     inventory: boolean
     infiniteAmmo: boolean

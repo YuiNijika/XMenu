@@ -16,7 +16,7 @@ struct Entry {
 constexpr Entry kEntries[] = {
     {Text::AppTitle, "XMenu · GTA VI", "XMenu · GTA VI"},
     {Text::AppSubtitle, "单人模式修改器", "Single-player trainer"},
-    {Text::AppVersion, "v0.1.1", "v0.1.1"},
+    {Text::AppVersion, "v0.1.2-rc", "v0.1.2-rc"},
     {Text::AppAuthor, "鼠子(YuiNijika)", "YuiNijika"},
     {Text::AppDescription, "沿用 XMenu 的界面与配置习惯，运行时能力由 XBase 统一封装。",
         "Uses the familiar XMenu layout and configuration, with runtime access encapsulated by XBase."},

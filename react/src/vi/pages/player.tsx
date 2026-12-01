@@ -12,6 +12,34 @@ import type { ViSnapshot } from '@/vi/types'
 
 const ArmourPartCount = 6
 
+function ProtectionRow({
+  label,
+  hint,
+  checked,
+  disabled,
+  onChange,
+}: {
+  label: string
+  hint?: string
+  checked: boolean
+  disabled?: boolean
+  onChange: (enabled: boolean) => void
+}) {
+  return (
+    <div className="rounded-xl border border-border/60 px-4 py-3">
+      <label className="flex min-h-6 items-center justify-between gap-4 text-sm">
+        <span>{label}</span>
+        <Switch checked={checked} disabled={disabled} onCheckedChange={onChange} />
+      </label>
+      {hint ? (
+        <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
+          {hint}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
 type Props = {
   snapshot: ViSnapshot | null
   refresh: () => void
@@ -98,7 +126,7 @@ export function ViPlayerPage({ snapshot, refresh }: Props) {
           <CardTitle>{t('vi.player.title')}</CardTitle>
           <CardDescription>{t('vi.player.hint')}</CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-5 md:grid-cols-2">
+        <CardContent className="grid items-start gap-4 md:grid-cols-2">
           <div>
             <ValueRow label={t('vi.session.entity')} value={player?.ped || '—'} />
             <ValueRow label={t('vi.session.position')} value={formatVector(player?.position, 2)} />
@@ -246,99 +274,97 @@ export function ViPlayerPage({ snapshot, refresh }: Props) {
           <CardTitle>{t('vi.player.protections')}</CardTitle>
           <CardDescription>{t('vi.player.protectionsHint')}</CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-4 md:grid-cols-2">
-          <div className="flex flex-col gap-2">
-            <label className="flex items-center justify-between rounded-xl border border-border/60 px-4 py-3 text-sm">
-              <span>{t('vi.player.noRagdoll')}</span>
-              <Switch
-                disabled={!protections?.noRagdollAvailable}
-                checked={protections?.noRagdoll ?? false}
-                onCheckedChange={(enabled) => void toggleProtection('noRagdoll', enabled)}
-              />
-            </label>
-            <label className="flex items-center justify-between rounded-xl border border-border/60 px-4 py-3 text-sm">
-              <span>{t('vi.player.invisible')}</span>
-              <Switch
-                disabled={!protections?.invisibleAvailable}
-                checked={protections?.invisible ?? false}
-                onCheckedChange={(enabled) => void toggleProtection('invisible', enabled)}
-              />
-            </label>
-            <label className="flex items-center justify-between rounded-xl border border-border/60 px-4 py-3 text-sm">
-              <span>{t('vi.player.longBreath')}</span>
-              <Switch
-                disabled={!protections?.longBreathAvailable}
-                checked={protections?.longBreath ?? false}
-                onCheckedChange={(enabled) => void toggleProtection('longBreath', enabled)}
-              />
-            </label>
-            <label className="flex items-center justify-between rounded-xl border border-border/60 px-4 py-3 text-sm">
-              <span>{t('vi.player.bulletproofTyres')}</span>
-              <Switch
-                disabled={!protections?.bulletproofTyresAvailable}
-                checked={protections?.bulletproofTyres ?? false}
-                onCheckedChange={(enabled) => void toggleProtection('bulletproofTyres', enabled)}
-              />
-            </label>
-            <label className="flex items-center justify-between rounded-xl border border-border/60 px-4 py-3 text-sm">
-              <span>{t('vi.player.noclip')}</span>
-              <Switch
-                disabled={!protections?.noclipAvailable}
-                checked={protections?.noclip ?? false}
-                onCheckedChange={(enabled) => void toggleProtection('noclip', enabled)}
-              />
-            </label>
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              {t('vi.player.noclipHint')}
-            </p>
+        <CardContent className="grid items-start gap-3 lg:grid-cols-2">
+          <div className="flex flex-col gap-2.5">
+            <ProtectionRow
+              label={t('vi.player.noRagdoll')}
+              disabled={!protections?.noRagdollAvailable}
+              checked={protections?.noRagdoll ?? false}
+              onChange={(enabled) => void toggleProtection('noRagdoll', enabled)}
+            />
+            <ProtectionRow
+              label={t('vi.player.invisible')}
+              disabled={!protections?.invisibleAvailable}
+              checked={protections?.invisible ?? false}
+              onChange={(enabled) => void toggleProtection('invisible', enabled)}
+            />
+            <ProtectionRow
+              label={t('vi.player.longBreath')}
+              disabled={!protections?.longBreathAvailable}
+              checked={protections?.longBreath ?? false}
+              onChange={(enabled) => void toggleProtection('longBreath', enabled)}
+            />
+            <ProtectionRow
+              label={t('vi.player.bulletproofTyres')}
+              disabled={!protections?.bulletproofTyresAvailable}
+              checked={protections?.bulletproofTyres ?? false}
+              onChange={(enabled) => void toggleProtection('bulletproofTyres', enabled)}
+            />
+            <ProtectionRow
+              label={t('vi.player.noclip')}
+              hint={t('vi.player.noclipHint')}
+              disabled={!protections?.noclipAvailable}
+              checked={protections?.noclip ?? false}
+              onChange={(enabled) => void toggleProtection('noclip', enabled)}
+            />
           </div>
-          <div className="flex flex-col gap-4">
-            <div className="flex items-end gap-2">
+          <div className="flex flex-col gap-2.5">
+            <div className="rounded-xl border border-border/60 p-4">
               <NumberField
-                className="flex-1"
                 label={t('vi.player.noclipSpeed')}
                 value={noclipSpeed}
                 onChange={setNoclipSpeed}
                 hint={t('vi.player.noclipSpeedHint')}
               />
-              <Button
-                variant="outline"
-                onClick={() =>
-                  void runAction('vi.player.protections', { speed: Number(noclipSpeed) })
-                }
-              >
-                {t('vi.common.save')}
-              </Button>
+              <div className="mt-3 flex justify-end">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    void runAction('vi.player.protections', { speed: Number(noclipSpeed) })
+                  }
+                >
+                  {t('vi.common.save')}
+                </Button>
+              </div>
             </div>
-            <div className="flex items-end gap-2">
+            <div className="rounded-xl border border-border/60 p-4">
               <NumberField
-                className="flex-1"
                 label={t('vi.player.maxWanted')}
                 value={maxWanted}
                 onChange={setMaxWanted}
                 hint={t('vi.player.maxWantedHint')}
               />
+              <div className="mt-3 flex justify-end">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    void runAction('vi.player.maxWanted', { level: Number(maxWanted) })
+                  }
+                >
+                  {t('vi.player.applyMaxWanted')}
+                </Button>
+              </div>
+            </div>
+            <div className="rounded-xl border border-border/60 p-4">
+              <p className="text-sm font-medium">{t('vi.player.refillArmour')}</p>
+              <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+                {player?.armourAvailable === false
+                  ? t('vi.player.armourUnavailable')
+                  : t('vi.player.refillArmourHint')}
+              </p>
               <Button
+                className="mt-3 w-full"
                 variant="outline"
+                disabled={player?.armourAvailable === false}
                 onClick={() =>
-                  void runAction('vi.player.maxWanted', { level: Number(maxWanted) })
+                  void runAction('vi.player.refillArmour', undefined, 'vi.player.refillArmour')
                 }
               >
-                {t('vi.player.applyMaxWanted')}
+                {t('vi.player.refillArmour')}
               </Button>
             </div>
-            <Button
-              variant="outline"
-              disabled={player?.armourAvailable === false}
-              onClick={() => void runAction('vi.player.refillArmour', undefined, 'vi.player.refillArmour')}
-            >
-              {t('vi.player.refillArmour')}
-            </Button>
-            {player?.armourAvailable === false && (
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                {t('vi.player.armourUnavailable')}
-              </p>
-            )}
           </div>
         </CardContent>
       </Card>
@@ -413,7 +439,7 @@ export function ViPlayerPage({ snapshot, refresh }: Props) {
           <CardTitle>{t('vi.player.cash')}</CardTitle>
           <CardDescription>{t('vi.player.cashHint')}</CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-4 md:grid-cols-2">
+        <CardContent className="grid items-start gap-4 md:grid-cols-2">
           <div>
             <ValueRow
               label={t('vi.player.cashValue')}

@@ -288,9 +288,9 @@ export function ViVehiclePage({ snapshot, refresh }: Props) {
           >
             {t('vi.vehicle.applyPreset')}
           </Button>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="flex flex-col gap-2">
             <NumberField label={t('vi.vehicle.recipe')} value={recipe} onChange={setRecipe} />
-            <div className="flex items-end gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button
                 disabled={!vehicle?.valid}
                 onClick={() =>
@@ -316,9 +316,9 @@ export function ViVehiclePage({ snapshot, refresh }: Props) {
               </Button>
             </div>
           </div>
-          <div className="grid grid-cols-2 items-end gap-2">
+          <div className="grid items-start gap-3 sm:grid-cols-2">
             <NumberField label={t('vi.vehicle.extra')} value={extra} onChange={setExtra} />
-            <label className="flex items-center justify-between pb-1 text-sm">
+            <label className="flex h-8 items-center justify-between gap-4 rounded-lg border border-border/60 px-3 text-sm">
               <span>{t('vi.common.enabled')}</span>
               <Switch checked={extraEnabled} onCheckedChange={setExtraEnabled} />
             </label>

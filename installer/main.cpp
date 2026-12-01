@@ -1249,7 +1249,7 @@ namespace {
             return result;
         }
 
-        constexpr const char* InstallerRuntimeVersion = "v0.1.1";
+        constexpr const char* InstallerRuntimeVersion = "v0.1.2-rc";
         if (installTrilogy &&
             !InstallerSatisfiesRequirement(result.manifest.xbaseRequirement, InstallerRuntimeVersion)) {
             result.report = "发布包要求 XBase " + result.manifest.xbaseRequirement

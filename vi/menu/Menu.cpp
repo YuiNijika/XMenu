@@ -26,7 +26,7 @@ namespace Json = XBase::Json;
 constexpr wchar_t kWindowClass[] = L"XMenuVI.MenuWindow";
 constexpr UINT kShowMenuMessage = WM_APP + 3;
 constexpr UINT kUnloadMessage = WM_APP + 2;
-constexpr const char* kMenuVersion = "v0.1.1";
+constexpr const char* kMenuVersion = "v0.1.2-rc";
 
 constexpr const char* kHotkeys[] = {
     "M", "Insert", "Home", "Delete",
@@ -55,6 +55,38 @@ bool IsPressed(UINT key) {
 int ScaleForWindow(HWND window, int value) {
     const UINT dpi = window ? GetDpiForWindow(window) : USER_DEFAULT_SCREEN_DPI;
     return MulDiv(value, static_cast<int>(dpi), USER_DEFAULT_SCREEN_DPI);
+}
+
+std::string EnvironmentDirectory(const wchar_t* name) {
+    if (!name || !name[0]) return {};
+    wchar_t buffer[32768]{};
+    const DWORD length = GetEnvironmentVariableW(
+        name, buffer, static_cast<DWORD>(std::size(buffer)));
+    if (length == 0 || length >= std::size(buffer)) return {};
+    std::string value = XBase::Platform::WideToUtf8(
+        std::wstring(buffer, length));
+    if (!value.empty() && value.back() != '\\' && value.back() != '/') {
+        value += '\\';
+    }
+    return value;
+}
+
+std::string ResolvePageDirectory() {
+    const std::string modulePage =
+        XBase::Platform::ModDirectory("XMenu");
+    const std::string victoryGame = EnvironmentDirectory(L"VICTORY_GAME_DIR");
+    const std::string candidates[] = {
+        modulePage,
+        XBase::Platform::GameDirectory() + "XBase\\Mods\\XMenu\\",
+        victoryGame.empty() ? std::string() : victoryGame + "XBase\\Mods\\XMenu\\",
+    };
+    for (const std::string& candidate : candidates) {
+        if (!candidate.empty() &&
+            XBase::Platform::FileExists(candidate + "ui.html")) {
+            return candidate;
+        }
+    }
+    return modulePage;
 }
 
 void PlaceWindow(
@@ -216,9 +248,11 @@ bool Menu::Initialize(HWND game) {
         config_.y = placed.top;
     }
 
-    const std::string pageDirectory = XBase::Platform::ModDirectory("XMenu");
+    const std::string pageDirectory = ResolvePageDirectory();
     if (!XBase::Platform::FileExists(pageDirectory + "ui.html")) {
         XBase::Log::Warn("VI: 未找到 React 页面 " + pageDirectory + "ui.html");
+    } else {
+        XBase::Log::Info("VI: 使用 React 页面目录 " + pageDirectory);
     }
 
     UpdateChecker::Start(kMenuVersion);

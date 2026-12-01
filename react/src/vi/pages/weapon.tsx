@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { TriangleAlert } from 'lucide-react'
-import { Alert, AlertTitle } from '@/components/ui/alert'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Switch } from '@/components/ui/switch'
@@ -64,10 +63,6 @@ export function ViWeaponPage({ refresh }: Props) {
 
   const selected = weapons[index]
   const label = (weapon: ViWeapon) => (lang === 'en' ? weapon.nameEn : weapon.name)
-  const handlers = state?.handlers
-  const handlerLabel = (name: string, available?: boolean) =>
-    `${name}: ${available ? t('vi.common.yes') : t('vi.common.no')}`
-
   const afterMutation = () => {
     window.setTimeout(() => {
       void loadState()
@@ -77,11 +72,10 @@ export function ViWeaponPage({ refresh }: Props) {
 
   return (
     <div className="grid gap-5 lg:grid-cols-2">
-      <Alert className="border-amber-500/40 bg-amber-500/10 text-amber-200 lg:col-span-2">
-        <TriangleAlert />
-        <AlertTitle>{t('vi.weapon.warning')}</AlertTitle>
+      <Alert variant="destructive" className="lg:col-span-2">
+        <AlertTitle>{t('vi.weapon.experimentalTitle')}</AlertTitle>
+        <AlertDescription>{t('vi.weapon.experimental')}</AlertDescription>
       </Alert>
-
       <Card className="lg:col-span-2">
         <CardHeader>
           <CardTitle>{t('vi.weapon.title')}</CardTitle>
@@ -129,21 +123,7 @@ export function ViWeaponPage({ refresh }: Props) {
             </Button>
           </div>
         ) : null}
-        {handlers ? (
-          <div className="mx-4 mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-            <span>{handlerLabel('GIVE_ITEM', handlers.giveItem)}</span>
-            <span>{handlerLabel('SET_INVENTORY_ITEM_COUNT', handlers.setCount)}</span>
-            <span>{handlerLabel(t('vi.weapon.inventoryHandler'), handlers.inventory)}</span>
-            <span>{handlerLabel('INFINITE_AMMO', handlers.infiniteAmmo)}</span>
-            <span>{handlerLabel('REFILL_AMMO', handlers.refillAmmo)}</span>
-          </div>
-        ) : null}
-        {handlers && !handlers.giveItem ? (
-          <p className="mx-4 mt-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-xs text-amber-200">
-            {t('vi.weapon.giveItemMissing')}
-          </p>
-        ) : null}
-        <div className="flex flex-wrap gap-2 px-4">
+        <div className="mt-4 flex flex-wrap gap-2 px-4">
           <Button
             disabled={!selected}
             onClick={() => {
@@ -199,7 +179,7 @@ export function ViWeaponPage({ refresh }: Props) {
           <CardTitle>{t('vi.weapon.infiniteAmmo')}</CardTitle>
           <CardDescription>{t('vi.weapon.infiniteHint')}</CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-wrap items-end gap-4">
+        <CardContent className="flex flex-wrap items-start gap-3">
           <label className="flex min-w-52 items-center justify-between gap-4 rounded-xl border border-border/60 px-4 py-3 text-sm">
             <span>{t('vi.weapon.infiniteAmmo')}</span>
             <Switch
@@ -211,7 +191,11 @@ export function ViWeaponPage({ refresh }: Props) {
                   enabled,
                   hash: selected?.hash ?? 0,
                 }).then((ok) => {
-                  if (ok) afterMutation()
+                  if (ok) {
+                    afterMutation()
+                  } else {
+                    setInfinite(!enabled)
+                  }
                 })
               }}
             />
