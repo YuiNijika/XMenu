@@ -107,6 +107,8 @@ void ApplyPanelSize(float width, float height) {
     const XBase::Vec2 size = ClampPanelSize(width, height);
     s_panelWidth = size.x;
     s_panelHeight = size.y;
+    Log::Info("React 面板尺寸变更为 " + std::to_string(static_cast<int>(size.x)) + "x"
+        + std::to_string(static_cast<int>(size.y)));
     XBase::WebView::SetBounds(s_webViewId, PanelRect());
 }
 
@@ -967,6 +969,10 @@ bool IsActive() {
 
 XBase::Rect PanelBounds() {
     return PanelRect();
+}
+
+XBase::WebView::WebViewId Instance() {
+    return s_webViewId;
 }
 
 bool IsAvailable(std::string& reason) {

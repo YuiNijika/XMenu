@@ -128,6 +128,7 @@ enum class FeatureCapability {
  BouncePeople,
  // 追加在末尾，避免改变既有后端的 ABI 枚举序号。
  VehicleProofs,
+ SceneMobilePhone,
 };
 
 // Domain queries are retained for compatibility. New integrations should use

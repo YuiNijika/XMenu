@@ -14,6 +14,11 @@ void Shutdown();
 bool PlayAnimation(const char* group, const char* name, bool loop);
 bool PlayAnimation(const char* group, const char* name, const AnimationOptions& options);
 bool StopAnimation();
+
+// 让主角掏出手机。SA 调用原生手机任务并在 durationMs 后收起；
+// VC 切到手持引爆器（模型可由模组资源替换），III 不支持。
+bool UseMobilePhone(int durationMs);
+
 bool PlayParticle(const char* name);
 bool RemoveAllParticles();
 bool RemoveLatestParticle();

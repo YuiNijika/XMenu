@@ -1,6 +1,7 @@
 #pragma once
 
 #include <XBase/UI.h>
+#include <XBase/WebView.h>
 
 #include <string>
 
@@ -18,6 +19,10 @@ bool IsAvailable(std::string& reason);
 
 // 面板在屏幕上的位置与大小，网页端拖动与缩放时用
 XBase::Rect PanelBounds();
+
+// 网页面板所在的 WebView 实例。绘制抓帧与转发输入必须按这个实例操作，
+// 无参重载作用于默认实例，而 XMenu 的面板建在自己的实例上
+XBase::WebView::WebViewId Instance();
 
 // 存档不能从界面线程直接触发，挂到游戏线程那一帧去执行
 void QueueSaveGame();

@@ -52,6 +52,11 @@ std::string ModDirectory(const char* modName);
 std::string ModConfigPath(const char* modName);
 std::string ModLogPath(const char* modName);
 
+// 结构化日志目录：框架日志放 XBase\Logs\ 顶层，模组日志放 XBase\Logs\Mods\<名字>\
+// LogsDirectory 只拼接不建目录；ModLogDirectory 会按需创建并以反斜杠结尾。
+std::string LogsDirectory();
+std::string ModLogDirectory(const char* modName);
+
 // XPlugins 根目录与单个插件目录。只做路径拼接，不创建目录，
 // 以便只读查询不会在磁盘上留下副作用。
 std::string PluginsDirectory();

@@ -16,8 +16,9 @@ struct Entry {
 
 void Init(const char* filePath = nullptr);
 
-// 模组日志写到 XBase 目录下以模组名命名的子目录里的 debug 日志
-void InitForMod(const char* modName);
+// 模组日志默认写到 XBase\Logs\Mods\<模组名>\debug.log；
+// 传 filePath 可覆盖为自定义输出位置（传 nullptr 用默认）。filePath 应是完整文件路径。
+void InitForMod(const char* modName, const char* filePath = nullptr);
 void Shutdown();
 bool IsInitialized();
 
@@ -50,5 +51,6 @@ std::vector<Entry> GetEntries();
 std::size_t GetTotalCount();
 std::string GetText();
 std::string GetLogFilePath();
+std::string GetLogDirectory();
 
 } // namespace XBase::Log

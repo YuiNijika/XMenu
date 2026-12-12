@@ -81,9 +81,16 @@ int CopyText(const std::string& value, char* buffer, std::uint32_t capacity) {
 }
 
 const XBaseRuntime* LoadRuntime() {
-    const std::wstring name = ModuleName();
-    HMODULE module = GetModuleHandleW(name.c_str());
+    // 单文件前置已经把唯一共享运行时注入为 XBase.dll；优先复用它，
+    // 否则加载 XBaseVC.dll 会建立第二份 Hooks/Input/Core 状态，热键和渲染回调会分裂。
+    HMODULE module = GetModuleHandleW(L"XBase.dll");
+    std::wstring name;
     if (!module) {
+        name = ModuleName();
+        module = GetModuleHandleW(name.c_str());
+    }
+    if (!module) {
+        if (name.empty()) name = ModuleName();
         const std::wstring path = XBase::Platform::Utf8ToWide(
             XBase::Platform::GameDirectory() + "\\XBase\\Library\\"
             + XBase::Platform::WideToUtf8(name));

@@ -439,7 +439,8 @@ namespace Menu {
                 BaseUI::Text(T("settings.webSection"));
                 BaseUI::PushItemWidth(220.0f);
                 if (BaseUI::Slider(T("web.zoom"), MenuState::WebViewZoom, 0.5f, 2.0f, "%.2fx")) {
-                    XBase::WebView::SetZoom(MenuState::WebViewZoom);
+                    XBase::WebView::SetZoom(
+                        Controllers::ReactUi::Instance(), MenuState::WebViewZoom);
                 }
                 BaseUI::PopItemWidth();
                 BaseUI::TextDisabled(T("settings.webZoomHint"));
@@ -1072,7 +1073,10 @@ void Menu::Draw() {
     // React 界面接管时不再画 ImGui 窗口，只保留叠加层与命令窗
     if (MenuState::ReactUi) {
         // 独占全屏下浏览器无法直接显示，用抓帧画面顶上，保证界面仍然可用
-        if (XBase::WebView::UsesCaptureMode() && XBase::WebView::IsVisible()) {
+        // 必须按 ReactUi 自己的实例判断与绘制；无参重载指向默认实例，那里从未创建视图
+        const XBase::WebView::WebViewId panelInstance = Controllers::ReactUi::Instance();
+        if (XBase::WebView::UsesCaptureMode(panelInstance)
+            && XBase::WebView::IsVisible(panelInstance)) {
             const XBase::Rect panel = Controllers::ReactUi::PanelBounds();
             const float panelWidth = panel.right - panel.left;
             const float panelHeight = panel.bottom - panel.top;
@@ -1084,14 +1088,19 @@ void Menu::Draw() {
                 "XMenuWebPanel",
                 "XMenu",
                 [&] {
-                    XBase::WebView::DrawPanel(panel);
-                    // 按住左键时也要继续转发，否则拖动面板的过程中会中断
+                    XBase::WebView::DrawPanel(panelInstance, panel);
+                    // 按面板矩形范围转发输入（不再只依赖 ImGui 命中判定），
+                    // 这样滚轮滚动、拖动、点击都能真正进入网页
+                    const XBase::Vec2 mouse = XBase::UI::GetMousePosition();
+                    const bool insidePanel = mouse.x >= panel.left && mouse.x <= panel.right
+                        && mouse.y >= panel.top && mouse.y <= panel.bottom;
                     const bool mouseDown = XBase::UI::IsMouseDown(XBase::UI::MouseButton::Left);
-                    if (XBase::UI::IsLastItemHovered() || mouseDown) {
-                        const float wheelDelta = XBase::Hooks::ConsumeWheelDelta();
+                    const float wheelDelta = XBase::Hooks::ConsumeWheelDelta();
+                    if (insidePanel || mouseDown || wheelDelta != 0.0f) {
                         XBase::WebView::ForwardPanelInput(
+                            panelInstance,
                             panel,
-                            XBase::UI::GetMousePosition(),
+                            mouse,
                             mouseDown,
                             wheelDelta);
                     }

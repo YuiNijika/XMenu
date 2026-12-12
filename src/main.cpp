@@ -173,7 +173,8 @@ void OnProcess(void*) {
     Controllers::ReactUi::Process();
 
     // 贴图模式下网页输入框获得焦点时按键要留给页面，不能把菜单热键抢回来
-    if (!XBase::WebView::IsTextInputFocused()
+    // 焦点状态属于 XMenu 自己的 WebView 实例，无参重载查的是默认实例，永远为假
+    if (!XBase::WebView::IsTextInputFocused(Controllers::ReactUi::Instance())
         && XBase::Input::WasPressed(AppConfig::GetMenuHotkey())) {
         XBase::Hooks::SetMenuVisible(!XBase::Hooks::IsMenuVisible());
     }
@@ -198,13 +199,14 @@ extern "C" __declspec(dllexport) void XBasePayloadAttach() {
         return;
     }
 
-    // 显示模式必须在游戏创建设备之前决定，窗口期交换链只能在这一刻建立
+    // 显示模式必须在游戏创建设备之前决定，窗口期交换链只能在这一刻建立。
+    // 即使是全屏也要调用：XBase 需要在这一刻挂上渲染钩子，晚于设备创建就永远等不到。
     const int startupWindowMode = AppConfig::PeekStoredWindowMode();
-    if (startupWindowMode == 1) {
-        XBase::Hooks::PrepareStartupWindowMode(XBase::Hooks::WindowMode::Windowed);
-    } else if (startupWindowMode == 2) {
-        XBase::Hooks::PrepareStartupWindowMode(XBase::Hooks::WindowMode::Borderless);
-    }
+    const XBase::Hooks::WindowMode startupMode =
+        startupWindowMode == 1 ? XBase::Hooks::WindowMode::Windowed
+        : startupWindowMode == 2 ? XBase::Hooks::WindowMode::Borderless
+                                 : XBase::Hooks::WindowMode::Fullscreen;
+    XBase::Hooks::PrepareStartupWindowMode(startupMode);
 
     if (InitXMenu()) {
         Log::Info("启动校验与 Host 注册通过");

@@ -36,13 +36,9 @@ const char* DefaultUiMode() {
 #endif
 }
 
-// III 的独占全屏会盖住 HWND 叠层，默认使用无边框，保证网页界面开箱可见
+// 默认使用无边框全屏窗口（“全屏无窗口”）：窗口化交换链由 DWM 合成，WebView2 原生叠层可直接显示
 int DefaultWindowMode() {
-#if defined(GTA3)
     return 2;
-#else
-    return 0;
-#endif
 }
     constexpr const char* DefaultMenuKey = "M";
 

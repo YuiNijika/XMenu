@@ -213,6 +213,8 @@ if exist "build\bin\vi\XMenuVI.dll" (
 
 call :stage_data
 if errorlevel 1 goto fail
+call :stage_mod_asis
+if errorlevel 1 goto fail
 
 rem 共享运行时与 mod 是配套的（ABI 版本一起升），构建时一并暂存到安装集，
 rem 否则发布包里的旧运行库会让 mod 报「ABI 版本不符」
@@ -266,6 +268,7 @@ echo   build\bin\XBase\Library\XBase{SA,VC,III}.dll
 echo   build\bin\XBase\Library\panel\index.html
 echo   build\bin\XBase\Mods\XMenu\data\{sa,vc,iii}\*.json
 echo   build\bin\XBase\Mods\XMenu\data\i18n\{lang}\index.json
+echo   build\bin\XBase\Mods\XMenu\XMenu{SA,VC,III}.asi
 echo.
 goto success
 
@@ -586,6 +589,22 @@ if exist "react\dist\ui.html" (
 ) else (
     echo [Warning] react\dist not found; run pnpm build in react before packaging.
 )
+exit /b 0
+
+:stage_mod_asis
+if not exist "build\bin\XBase\Mods\XMenu" mkdir "build\bin\XBase\Mods\XMenu"
+for %%G in (SA VC III) do (
+    if not exist "build\bin\XMenu%%G.asi" (
+        echo [Error] Missing built ASI: build\bin\XMenu%%G.asi
+        exit /b 1
+    )
+    copy /Y "build\bin\XMenu%%G.asi" "build\bin\XBase\Mods\XMenu\XMenu%%G.asi" >nul
+    if errorlevel 1 (
+        echo [Error] Failed to stage XMenu%%G.asi into XBase\Mods\XMenu
+        exit /b 1
+    )
+)
+echo [Info] Staged XMenu ASI files into build\bin\XBase\Mods\XMenu
 exit /b 0
 
 :success

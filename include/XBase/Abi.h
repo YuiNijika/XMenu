@@ -7,7 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 
-#define XBASE_ABI_VERSION 5u
+#define XBASE_ABI_VERSION 6u
 #define XBASE_GET_RUNTIME_NAME "xbaseGetRuntime"
 
 // 面板段的起点。共享库可能比 mod 的头文件旧，调用方拿这个偏移判断表里有没有这一段，
@@ -200,6 +200,12 @@ struct XBaseRuntime {
     int (*pluginsReload)(const char* pluginId);
     int (*pluginsSetEnabled)(const char* pluginId, int enabled);
     int (*pluginsOpenLog)(const char* pluginId);
+
+    // v6 追加。结构化日志目录：框架日志在 XBase\Logs\，模组日志在 XBase\Logs\Mods\<名字>\。
+    // logInitForModWithPath 传 filePath 覆盖默认输出位置（空用默认）；两个目录查询走调用方缓冲区协议。
+    void (*logInitForModWithPath)(const char* modName, const char* filePath);
+    int (*logDirectory)(char* buffer, std::uint32_t capacity);
+    int (*modLogDirectory)(const char* modName, char* buffer, std::uint32_t capacity);
 };
 
 } // extern "C"
