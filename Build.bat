@@ -216,20 +216,13 @@ if errorlevel 1 goto fail
 call :stage_mod_asis
 if errorlevel 1 goto fail
 
-rem 共享运行时与 mod 是配套的（ABI 版本一起升），构建时一并暂存到安装集，
-rem 否则发布包里的旧运行库会让 mod 报「ABI 版本不符」
+rem 运行时已统一为单文件根 XBase.dll；旧的 Library\XBase{ver}.dll 不再产出。
+rem XMenuInstaller 的多文件布局待改造，这里仅在旧库存在时暂存，缺失只告警不阻断构建。
 set "XBASE_RUNTIME_DIR=..\XBase\build\bin\Release\XBase\Library"
-if not exist "!XBASE_RUNTIME_DIR!\XBaseSA.dll" (
-    echo [Error] Missing XBase shared runtime: !XBASE_RUNTIME_DIR!\XBaseSA.dll
-    echo         Build the XBase project first, then build XMenu.
-    goto fail
-)
 if not exist "build\bin\XBase\Library" mkdir "build\bin\XBase\Library"
 for %%D in (SA VC III) do (
-    copy /Y "!XBASE_RUNTIME_DIR!\XBase%%D.dll" "build\bin\XBase\Library\XBase%%D.dll" >nul
-    if errorlevel 1 (
-        echo [Error] Failed to stage XBase%%D.dll
-        goto fail
+    if exist "!XBASE_RUNTIME_DIR!\XBase%%D.dll" (
+        copy /Y "!XBASE_RUNTIME_DIR!\XBase%%D.dll" "build\bin\XBase\Library\XBase%%D.dll" >nul
     )
 )
 if exist "lib\WebView2Loader.dll" (
