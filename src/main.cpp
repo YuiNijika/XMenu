@@ -33,9 +33,9 @@
 #include <XBase/Input.h>
 #include <XBase/Runtime.h>
 #include <XBase/Targeting.h>
+#include <XBase/Panel.h>
 #include "controllers/Targeting.h"
 #include "controllers/Mods.h"
-#include "plugins/XMenuPluginHost.h"
 
 extern const bool XMENU_DEBUG_MODE = false;
 // 名称版本作者统一来自 package.json，由 ModIdentity::Load 覆盖
@@ -87,7 +87,6 @@ void AdvanceBootstrap() {
         xMenuDrawCallbackId = XBase::Hooks::RegisterDrawCallback([]() {
             XBase::Targeting::Draw();
             Menu::Draw();
-            XMenuPluginHost::RenderPlugins();
         });
         const bool hookReady = static_cast<bool>(xMenuDrawCallbackId) && XBase::Hooks::Init();
         if (hookReady) {
@@ -137,14 +136,22 @@ void AdvanceBootstrap() {
     Log::Info("分帧初始化完成");
 }
 
-void OnGameInit(void*) {
+void OnGameInit() {
     XBase::Targeting::NotifyGameInit();
     Log::Info("游戏初始化事件触发（轻量阶段）");
     XBaseBridge::NotifyGameInit();
     bootstrapStage = 0;
 }
 
-void OnProcess(void*) {
+void OnProcess() {
+    // 面板打开时由宿主接管背景输入与后台渲染，沿用原面板可见性语义。
+    static bool lastPanelVisible = false;
+    const bool panelVisible = XBase::Panel::IsVisible();
+    if (panelVisible != lastPanelVisible) {
+        lastPanelVisible = panelVisible;
+        XBase::Hooks::SetBackgroundInputActive(panelVisible);
+    }
+
     if (bootstrapStage < 0) return;
 
     if (bootstrapStage < 4) {
@@ -184,8 +191,8 @@ void OnProcess(void*) {
 }
 
 bool InitXMenu() {
-    Log::Info("注册 XBase 共享运行时宿主桥");
-    return XMenuPluginHost::Install(&OnGameInit, &OnProcess);
+    Log::Info("注册 XBase Host 事件");
+    return XBase::Host::Install({OnGameInit, OnProcess});
 }
 
 } // namespace
@@ -219,7 +226,6 @@ extern "C" __declspec(dllexport) void XBasePayloadDetach() {
     Controllers::Mods::Shutdown();
     Controllers::BulletAssist::Shutdown();
     UpdateChecker::Shutdown();
-    XMenuPluginHost::Shutdown();
     XBase::Host::Shutdown();
     XBaseBridge::Shutdown();
     if (xMenuDrawCallbackId) {

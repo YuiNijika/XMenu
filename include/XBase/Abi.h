@@ -13,8 +13,11 @@
 // 面板段的起点。共享库可能比 mod 的头文件旧，调用方拿这个偏移判断表里有没有这一段，
 // 判断比直接读函数指针安全，缺字段时读出来的是别人的函数
 #define XBASE_ABI_PANEL_OFFSET offsetof(XBaseRuntime, panelMount)
-// 插件段起点。宿主用这个偏移判断共享库是否已经带有 XPlugins 接口。
+// 宿主服务 / 插件段起点。宿主用该偏移定位 setHostServices 段。
 #define XBASE_ABI_PLUGINS_OFFSET offsetof(XBaseRuntime, setHostServices)
+// v1 基础段的最小 size。新头文件编译的 mod 接旧运行时时，达到该 size 且 abiVersion >= 1 即可安全调用 v1 字段，
+// 更高版本字段（panel / plugins / logWithPath 等）继续用 table->size 或对应 OFFSET 判断是否存在。
+#define XBASE_ABI_V1_SIZE (offsetof(XBaseRuntime, drawText) + sizeof(void*))
 
 // 只有共享运行时工程会定义 XBASE_RUNTIME_DLL，其余工程把入口当成普通声明
 #if defined(XBASE_RUNTIME_DLL)
@@ -113,7 +116,9 @@ struct XBaseRuntime {
     int (*modDirectory)(const char* modName, char* buffer, std::uint32_t capacity);
     int (*appDataDirectory)(char* buffer, std::uint32_t capacity);
 
-    // 日志。level 取 0 信息 1 警告 2 错误
+    // 日志。level 取 0 信息 1 警告 2 错误。
+    // 自 v26.12.25 重构版起，共享运行时会按调用方 asi 模块隔离日志文件与订阅：
+    // logInitForMod 只绑定调用方模块的日志文件；logShutdown 只关闭该绑定，不影响其他模组与全局崩溃日志。
     void (*logInitForMod)(const char* modName);
     void (*logWrite)(int level, const char* message);
     void (*logShutdown)();
@@ -190,7 +195,11 @@ struct XBaseRuntime {
     int (*panelBindText)(const char* controlId, int (*read)(char*, std::uint32_t, void*), void (*write)(const char*, void*), void* userData);
     void (*panelNotifyTextChanged)(const char* controlId, const char* value);
 
-    // v5 追加。XPlugins。
+    // v5 追加。
+    // 宿主服务桥 setHostServices / clearHostServices 保留：宿主可借它接管面板与 Core 域所有权。
+    // JS/TS 插件引擎已从运行时移除，其余 plugins* 字段保留原槽位并指向安全桩：
+    // pluginsRender 为无操作；pluginsListJson 返回空 plugins 数组 JSON；pluginsStatusJson 返回 "{}"；
+    // pluginsReload / pluginsSetEnabled / pluginsOpenLog 返回 0。字段未删不移，ABI v6 布局不变。
     int (*pluginsDirectory)(char* buffer, std::uint32_t capacity);
     int (*setHostServices)(const XBaseHostServices* services);
     void (*clearHostServices)();

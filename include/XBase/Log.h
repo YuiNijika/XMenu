@@ -14,11 +14,16 @@ struct Entry {
     std::string timestamp;
 };
 
+// 初始化框架日志（默认 <游戏根目录>\XBase\Logs\XBase.log）并绑定为当前模块默认通道。
+// 同一进程首次打开某日志文件时，已存在的旧文件会先改名为 <名>.previous.log，不截断丢失上次崩溃前的日志。
 void Init(const char* filePath = nullptr);
 
-// 模组日志默认写到 XBase\Logs\Mods\<模组名>\debug.log；
+// 模组日志默认写到 XBase\Logs\Mods\<模组名>\debug.log（同样保留 .previous.log 一代历史）。
 // 传 filePath 可覆盖为自定义输出位置（传 nullptr 用默认）。filePath 应是完整文件路径。
 void InitForMod(const char* modName, const char* filePath = nullptr);
+
+// 关闭当前模块默认日志通道并写关闭记录；全局崩溃/退出日志钩子保留到进程退出（或 DLL 显式卸载），
+// 避免某个模组 Shutdown 后其他模组或进程崩溃时失去日志。
 void Shutdown();
 bool IsInitialized();
 

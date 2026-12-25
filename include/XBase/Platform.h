@@ -42,15 +42,14 @@ std::string XBaseDirectory();
 // 取不到 AppData 时返回空字符串，调用方自行决定是否退回游戏目录。
 std::string AppDataDirectory();
 
-// 每个模组的数据放在 XBase 目录下以模组名命名的子目录
-// 二进制统一放 XBase 目录下的 Library 子目录，与数据分开
-// Mod 开头的函数与目录同名是正式命名，Runtime 开头的函数只是兼容别名，两者返回同一路径
-std::string RuntimeDirectory(const char* modName);
-std::string RuntimeConfigPath(const char* modName);
-std::string RuntimeLogPath(const char* modName);
+// 每个模组的数据放在 XBase\Mods\<模组名>\，日志放在 XBase\Logs\Mods\<模组名>\。
+// Mod* 是正式命名；Runtime* 是保留的兼容别名（转调 Mod*），新代码一律用 Mod*。
 std::string ModDirectory(const char* modName);
 std::string ModConfigPath(const char* modName);
 std::string ModLogPath(const char* modName);
+std::string RuntimeDirectory(const char* modName);
+std::string RuntimeConfigPath(const char* modName);
+std::string RuntimeLogPath(const char* modName);
 
 // 结构化日志目录：框架日志放 XBase\Logs\ 顶层，模组日志放 XBase\Logs\Mods\<名字>\
 // LogsDirectory 只拼接不建目录；ModLogDirectory 会按需创建并以反斜杠结尾。

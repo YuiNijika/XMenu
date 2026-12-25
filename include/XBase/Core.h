@@ -47,8 +47,6 @@ constexpr DomainMask AllDomains =
     DomainBit(Domain::Panel) |
     DomainBit(Domain::Bounce);
 
-extern bool s_gameInitialized;
-
 void Init(DomainMask enabledDomains = 0);
 void Process();
 void Shutdown();

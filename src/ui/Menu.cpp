@@ -22,7 +22,7 @@
 #include "utils/AppConfig.h"
 #include "resources/ResourceData.h"
 #include "controllers/ReactUi.h"
-#include "plugins/XMenuPluginHost.h"
+#include <XBase/Panel.h>
 #include "ui/Widget.h"
 #include "ui/MenuState.h"
 #include "ui/GuiTheme.h"
@@ -1059,7 +1059,7 @@ void Menu::Process() {
         || MenuState::WeaponVehicleColEsp
         || MenuState::WeaponBulletTrack
         || XBase::Targeting::GetConfig().enabled
-        || XMenuPluginHost::WantsBackgroundRender());
+        || XBase::Panel::IsVisible());
 }
 
 void Menu::NotifySurfaceChanged() {
