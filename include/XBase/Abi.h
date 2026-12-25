@@ -106,7 +106,8 @@ struct XBaseRuntime {
     std::uint32_t abiVersion;
 
     // 生命周期，获取时递增引用计数，释放时递减，归零后不立即卸载，
-    // 避免 mod 反复启停时重复创建 D3D 钩子
+    // 避免 mod 反复启停时重复创建 D3D 钩子。首次 acquire 默认只启用运行时的 Panel 与 WebView 域，
+    // 避免与静态链接 XBase 的宿主模组重复驱动 gameplay 或重复挂 plugin::Events 钩子。
     int (*acquire)(const char* modName);
     int (*release)(const char* modName);
 
